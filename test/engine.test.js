@@ -1,4 +1,4 @@
-require('../js/data.js'); require('../js/engine.js'); require('../js/line.js');
+globalThis.window = globalThis; require('../js/data.js'); require('../js/s2t.js'); require('../js/engine.js'); require('../js/line.js');
 const D = ZMD, E = ZME, L = ZML, fs = require('fs'); let bad = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log('✗', m); } };
 const U = (o) => Object.assign({ name: '林遠舟', sex: '男', age: 28, way: 1, place: 1, wp: '鐵棍', sect: '守望門', aim: '不讓弱者被丟下', look: '短髮高瘦', dis: [0, 1] }, o);
@@ -34,7 +34,7 @@ for (let k = 0; k < 600; k++) {
   const U2 = U({ name: L.clean('林|遠;舟〕', 6), sect: L.clean('<b>守望', 8) }); ok(L.dec(L.enc('a', 1, E.found(U2, 1))), '特殊字元'); }
 /* 4 讀回覆：M0 的 10 則真實 DS 回覆 */
 if (fs.existsSync(__dirname + '/m0_replies.json')) JSON.parse(fs.readFileSync(__dirname + '/m0_replies.json')).forEach((t, i) => { for (const v of [t, t.replace(/\n+/g, '\n')]) { const r = L.reply(v); ok(r.ok && r.opts.length === 3 && r.body.length > 500 && r.body.indexOf('【') < 0, 'M0 回覆 ' + (i + 1)); } });
-{ let r = L.reply('【記】地點=甲｜在場=石礪、阿綾 【記】心情 石礪=＋1 【記】心情 阿綾=-9 【選】1. 走｜留 【文】 內文'); ok(r.ok && r.mood.length === 2 && r.opts[0] === '走' && r.body === '內文', '擠在同一行'); r = L.reply('只有正文'); ok(!r.ok && r.body === '只有正文', '完全沒格式'); r = L.reply('【記】地點=甲｜在場=無\n【選】一｜二｜三\n正文忘了標'); ok(r.ok && r.body === '正文忘了標' && !r.at.length, '漏寫【文】');
+{ let r = L.reply('【記】地點=甲｜在場=石礪、阿綾 【記】心情 石礪=＋1 【記】心情 阿綾=-9 【選】1. 走｜留 【文】 內文'); ok(r.ok && r.mood.length === 2 && r.opts[0] === '走' && r.body === '內文', '擠在同一行'); r = L.reply('【记】地点=山门｜在场=石砺、阿绫\n【记】心情 石砺=+1\n【记】见到珠子=马青\n【选】走｜留｜看\n【文】\n正文'); ok(r.ok && r.at.join() === '石礪,阿綾' && r.mood[0][0] === '石礪' && r.saw[0] === '馬青', '簡體回覆 ' + JSON.stringify(r)); r = L.reply('只有正文'); ok(!r.ok && r.body === '只有正文', '完全沒格式'); r = L.reply('【記】地點=甲｜在場=無\n【選】一｜二｜三\n正文忘了標'); ok(r.ok && r.body === '正文忘了標' && !r.at.length, '漏寫【文】');
   const S = E.found(U(), 9); E.applyRec(S, { mood: [['石礪', -1], ['石礪', -1], ['路人', 1]], saw: ['阿綾', '林遠舟', '無'] }); ok(S.dis[0].mood === -1 && S.know.join() === '阿綾', '記錄上限'); }
 console.log(`檢查 ${n} 項，失敗 ${bad}。狀態行最長 ${maxLen} 字，裁定最長 ${maxSay}，整則最長 ${maxMsg}`);
 /* 平衡 */

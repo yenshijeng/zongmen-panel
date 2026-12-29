@@ -5,6 +5,6 @@ const rules = [
   { id: 'zm-panel', name: '門派面板載入器', find: '[[ZM_PANEL]]', replace: boot },
   { id: 'zm-op', name: '本局起點', find: '[[ZM_OP]]', replace: '<span class="zm-op" style="display:none"></span>' },
   { id: 'zm-state', name: '收起面板資料', find: '/(〔檔[\\s\\S]*?【玩家】)/g', replace: '<span class="zm-s" style="display:none">$1</span>' },
-  { id: 'zm-rec', name: '收起 AI 的記錄', find: '/(【記】[\\s\\S]*?【文】)\\s*/g', replace: '<span class="zm-s" style="display:none">$1</span>' }
+  { id: 'zm-rec', name: '收起 AI 的記錄', find: '/(【[記记]】[\\s\\S]*?【文】)\\s*/g', replace: '<span class="zm-s" style="display:none">$1</span>' }
 ].map(r => ({ ...r, enabled: true }));
 fs.writeFileSync(__dirname + '/../loader/rules.json', JSON.stringify(rules, null, 1));

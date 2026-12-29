@@ -23,7 +23,7 @@
  {
   "id": "zm-rec",
   "name": "收起 AI 的記錄",
-  "find": "/(【記】[\\s\\S]*?【文】)\\s*/g",
+  "find": "/(【[記记]】[\\s\\S]*?【文】)\\s*/g",
   "replace": "<span class=\"zm-s\" style=\"display:none\">$1</span>",
   "enabled": true
  }

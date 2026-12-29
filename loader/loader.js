@@ -1,4 +1,4 @@
-/* 神兵隕世錄・門派面板 載入器 v0.1.1：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
+/* 神兵隕世錄・門派面板 載入器 v0.1.4：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
    數值、回溯、重建全部由面板依〔檔〕行判斷。協定記號 zm:1 */
 (function () {
   if (window.ZMP) return;
@@ -94,7 +94,7 @@
     open = v; try { localStorage.setItem(UIK, v ? 'open' : 'min'); } catch (e) {}
     frame.style.display = v ? 'block' : 'none'; root.querySelector('.zm-fab').style.display = v ? 'none' : 'block';
     root.style.cssText = 'position:fixed;z-index:9999;' + (v ? 'inset:0;background:#0f141d' : 'right:10px;bottom:calc(110px + env(safe-area-inset-bottom,0px))');
-    clearTimeout(failT); fail.style.display = 'none';
+    clearTimeout(failT); fail.style.display = 'none'; if (v) post({ t: 'shown' });   /* 收起時畫的內容沒有高度，打開後請面板捲到最新 */
     if (v && !ready) failT = setTimeout(function () { if (!ready) fail.style.display = 'block'; }, 12000);
   }
   function load() { ready = false; frame.src = PANEL + '?_=' + Date.now(); }
@@ -146,7 +146,7 @@
   frame = root.querySelector('iframe'); fail = root.querySelector('.zm-fail');
   root.addEventListener('click', function (e) { var a = e.target.getAttribute('data-a'); if (a === 'back') setOpen(false); else if (a === 'retry') { load(); setOpen(true); } else if (e.target.classList.contains('zm-fab')) setOpen(true); });
   document.body.appendChild(root); window.addEventListener('message', onMsg);
-  window.ZMP = { ver: '0.1.1', dispose: dispose }; load(); setOpen(open);
+  window.ZMP = { ver: '0.1.4', dispose: dispose }; load(); setOpen(open);
   function hook(t) {
     try {
       if (gone || !armed || typeof t !== 'string' || !t.trim() || t.indexOf('〔檔') >= 0 || /^\s*[（(]場外/.test(t) || roleNow() !== ROLE) return t;
