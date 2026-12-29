@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.1.5', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.2.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -136,9 +136,7 @@
     /* 左：珠子、建築 */
     var pi = E.pearl(s.t), nx = E.pearlNext(s.t);
     $('pearl').innerHTML = '<i class="orb o' + pi + '"></i><div><b>' + D.PEARL[pi] + '</b><span>' + D.PEARL_NOTE[pi] + '</span><span>' + (nx ? '再 ' + nx + ' 旬進入「' + D.PEARL[pi + 1] + '」' : '化形會在之後的版本開放') + '</span><span>知情：' + (s.know.length ? esc(s.know.join('、')) : '沒有人') + '</span></div>';
-    $('blds').innerHTML = D.B.map(function (b, i) {
-      var lv = s.b[i], on = s.pj === i; return '<button class="bd' + (lv ? '' : ' no') + (on ? ' on' : '') + '" data-a="bd" data-i="' + i + '"><b>' + b.n + '</b><span>' + (on ? '還要 ' + s.pw + ' 工' : lv ? (lv === 1 ? '一級' : '二級') : '未建') + '</span></button>';
-    }).join('');
+    $('blds').innerHTML = mapHtml(s);
     $('goal').innerHTML = goal(s);
     /* 右：門主與弟子 */
     var fj = document.activeElement && document.activeElement.getAttribute('data-job');
@@ -147,6 +145,22 @@
     if (fj) { var fe = $('ppl').querySelector('[data-job="' + fj + '"]'); if (fe) fe.focus(); }
     drawStream(); saws(s);
   }
+  /* 山門圖：底圖＋建築牌＋這旬在場的人。小圖用名字最後一字，放大才寫全名 */
+  function mapHtml(s) {
+    var at = D.B.map(function () { return []; }), out = [];
+    ['me'].concat(s.dis.map(function (x) { return x.id; })).forEach(function (id) {
+      var x = E.who(s, id), i = x.back ? -1 : x.inj ? 5 : x.job === 'b' ? s.pj : D.AT[x.job]; (i >= 0 ? at[i] : out).push(id);
+    });
+    var chip = function (id) { var n = E.nameOf(s, id), x = E.who(s, id), z = Array.from(n); return '<i class="' + (id === 'me' ? 'me' : '') + (x.inj ? ' hurt' : '') + '" title="' + esc(n) + '"><em>' + esc(z[z.length - 1]) + '</em><u>' + esc(n) + '</u></i>'; };
+    var h = D.B.map(function (b, i) {
+      var lv = s.b[i], on = s.pj === i, p = D.SPOT[i], st = on ? '還要 ' + s.pw + ' 工' : lv ? (lv === 1 ? '一級' : '二級') : '未建';
+      return '<button class="bd' + (lv ? '' : ' no') + (on ? ' on' : '') + '" data-a="bd" data-i="' + i + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + p[2] + '%;height:' + p[3] + '%"><span class="tag"><b>' + b.n + '</b><small>' + st + '</small></span>' + (at[i].length ? '<span class="who">' + at[i].map(chip).join('') + '</span>' : '') + '</button>';
+    }).join('');
+    if (out.length) h += '<div class="out"><small>下山</small>' + out.map(chip).join('') + '</div>';
+    if (s.cand) h += '<button class="visit" data-a="visit">' + (s.cand[0] === 'w' ? '流民' : esc(D.P[+s.cand].n)) + '等你答覆</button>';
+    return h;
+  }
+  function mMap() { modal('<h3>' + esc(S().u.sect) + '</h3><div class="map">' + mapHtml(S()) + '</div>'); $('modal').className = 'wide'; }
   function goal(s) {
     var c = function (ok, t) { return '<li class="' + (ok ? 'ok' : '') + '">' + t + '</li>'; };
     if (s.stage === 0) return '<h4>到「立足」還差</h4><ul>' + c(s.b[0] >= 1, '山門一級') + c(s.dis.length >= 3, '核心弟子三人（' + s.dis.length + '）') + c(s.fame >= 25, '名望二十五（' + s.fame + '）') + '</ul>';
@@ -203,7 +217,7 @@
   }
 
   /* ---------- 視窗 ---------- */
-  function modal(h) { $('mBody').innerHTML = h; $('modal').hidden = false; }
+  function modal(h) { $('modal').className = ''; $('mBody').innerHTML = h; $('modal').hidden = false; }
   function closeM() { $('modal').hidden = true; }
   function free(e, note, log) { if (e) return toast(e); var p = top(); if (p) p.dirty = true; if (note) V.notes.push(note); if (log) V.log.push({ n: V.n, t: V.s.t, k: 'p', s: log }); save(); draw(); }
   function mBuild(i) {
@@ -228,7 +242,7 @@
   document.addEventListener('click', function (e) {
     var f = e.target.closest('[data-f]'); if (f) { var k = f.getAttribute('data-f'), v = f.getAttribute('data-v'); if (k === 'dis') { var i = F.dis.indexOf(+v); if (i >= 0) F.dis.splice(i, 1); else { if (F.dis.length > 1) F.dis.shift(); F.dis.push(+v); } } else F[k] = k === 'sex' ? v : +v; paintF(); return; }
     var b = e.target.closest('[data-a]'); if (!b) { if (e.target === $('modal')) closeM(); return; } var a = b.getAttribute('data-a'), n = +b.getAttribute('data-i');
-    if (a === 'min') post({ t: 'min' }); else if (a === 'x') closeM(); else if (a === 'found') found(); else if (a === 'menu') mMenu(); else if (a === 'log') mLog(); else if (a === 'bd') mBuild(n); else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
+    if (a === 'min') post({ t: 'min' }); else if (a === 'x') closeM(); else if (a === 'found') found(); else if (a === 'menu') mMenu(); else if (a === 'log') mLog(); else if (a === 'bd') mBuild(n); else if (a === 'map') mMap(); else if (a === 'visit') { closeM(); setTab('right'); $('right').scrollTop = 0; } else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
     else if (a === 'send') talk($('input').value); else if (a === 'opt') talk(b.getAttribute('data-s'));
     else if (a === 'dob') { var er = E.build(V.s, n); free(er, er ? '' : '門主決定動工蓋' + D.B[n].n + '，銀兩已付。', er ? '' : '動工蓋' + D.B[n].n); if (!er) { closeM(); toast('已動工，記得派人「建設」'); } }
     else if (a === 'stopb') { var bn = D.B[V.s.pj].n; free(E.cancelBuild(V.s), bn + '停工了。', bn + '停工'); closeM(); }

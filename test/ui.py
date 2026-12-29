@@ -36,6 +36,7 @@ with sync_playwright() as p:
     found(f);idle(pg,f);ok(f.evaluate(G+".t")==8,'立派');m=pg.evaluate('SENT[0]');ok(m.startswith('〔檔') and '【玩家】' in m,'第一則格式');print(m)
     ok(f.evaluate(G+".dis[0].mood")==1,'心情入帳');f.click('.bd[data-i="0"]');f.click('[data-a=dob]');f.select_option('[data-job=me]','b');f.select_option('[data-job="0"]','e');pas(pg,f)
     ok(f.evaluate(G+".t")==9 and '動工蓋山門' in pg.evaluate('SENT[1]'),'過旬與動工帶進裁定');print(pg.evaluate('SENT[1]'));pg.screenshot(path='/tmp/zm/desk.png')
+    ok(f.locator('#blds .bd').count()==6 and f.evaluate("document.querySelector('#blds .bd.on .who')!==null"),'山門圖六座、建設的人在工地');f.click('[data-a=map]');pg.wait_for_timeout(300);pg.screenshot(path='/tmp/zm/map.png');f.click('[data-a=x]')
     say(pg,f,'我問石礪路上的事');ok(f.evaluate(G+".t")==9,'聊天不過旬');ok(f.evaluate(G+".dis[0].mood")<=2,'每旬心情上限')
     # 選項、判定
     f.click('.opts button');idle(pg,f);f.click('[data-a=act]');pg.screenshot(path='/tmp/zm/act.png');ok(f.input_value('#aFoe')=='韓奎','自動帶入對手');f.click('[data-a=doact]');idle(pg,f);ok('動手，結果' in pg.evaluate('SENT[SENT.length-1]'),'判定送出')
