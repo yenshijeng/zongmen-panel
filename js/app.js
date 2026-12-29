@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.1.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.1.2', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -165,7 +165,8 @@
   var sig = '';
   function para(t) { return t.split(/\n+/).map(function (l) { l = l.trim(); if (!l) return ''; var m = l.match(/^([^：:「」\s]{1,10})[：:]\s*([「『][\s\S]*)$/); return m ? '<p class="say"><b>' + esc(m[1]) + '</b>' + esc(m[2]) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
   function drawStream() {
-    var li = msgs.length - 1, p = top(), h = msgs.map(function (m, i) {
+    var li = msgs.length - 1, p = top(); while (li > 0 && SUM.test(msgs[li].t)) li--;   /* 摘要排在最後時，選項仍要出現 */
+    var h = msgs.map(function (m, i) {
       if (m.r === 'u') { var ru = L.ruling(m.t).replace(CHAT, '').trim(); return '<div class="u">' + (ru ? '<details' + (i >= li - 1 ? ' open' : '') + '><summary>面板結算</summary>' + esc(ru) + '</details>' : '') + '<p>' + esc(L.userText(m.t)) + '</p></div>'; }
       if (SUM.test(m.t)) return ''; var x = L.reply(m.t), o = i === li && !busy && x.opts.length ? '<div class="opts">' + x.opts.map(function (t) { return '<button data-a="opt" data-s="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' : '';
       return '<div class="a">' + (x.place ? '<h5>' + esc(x.place) + '</h5>' : '') + para(x.body) + o + '</div>';
