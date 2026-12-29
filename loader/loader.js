@@ -1,4 +1,4 @@
-/* 神兵隕世錄・門派面板 載入器 v0.1：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
+/* 神兵隕世錄・門派面板 載入器 v0.1.1：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
    數值、回溯、重建全部由面板依〔檔〕行判斷。協定記號 zm:1 */
 (function () {
   if (window.ZMP) return;
@@ -107,13 +107,13 @@
   }
 
   /* ---------- 每秒 ---------- */
-  var last = '', prev = '', same = 0, wasBusy = null, idle = 0;
+  var last = '', prev = '', same = 0, wasBusy = null, idle = 0, auto = '';
   function tick() {
     var r = roleNow();
     if (r && ROLE && r !== ROLE) { dispose(); rearm(); return; }
     var on = !!r && !/historySelect|modelSelect/.test(location.pathname); root.hidden = !on;
     if (!on) root.style.display = 'none'; else if (root.style.display === 'none') { root.style.display = ''; last = ''; }
-    if (!on || !ready || document.hidden) return;
+    if (!on || !ready) return;                                /* 分頁被蓋住時也要回報，不然切回來會看到舊畫面 */
     var b = busy(); if (b) idle = 0; else if (idle < 9) idle++;
     b = b || idle < 2;                                        /* 送出後到開始回覆之間有空檔，連續兩秒都閒著才算閒 */
     if (b !== wasBusy) { wasBusy = b; post({ t: 'busy', on: b }); }
@@ -123,6 +123,7 @@
     if (k !== prev) { prev = k; same = 0; return; }
     if (++same < 1 || k === last) return;
     last = k; post(s);
+    if (s.op && !s.msgs.length && s.conv !== auto) { if (!open) setOpen(true); auto = s.conv; }   /* 開了新對話：自動打開立派畫面 */
   }
   function dispose() {
     if (gone) return; gone = true; clearInterval(timer); clearTimeout(failT); window.removeEventListener('message', onMsg);
@@ -145,7 +146,7 @@
   frame = root.querySelector('iframe'); fail = root.querySelector('.zm-fail');
   root.addEventListener('click', function (e) { var a = e.target.getAttribute('data-a'); if (a === 'back') setOpen(false); else if (a === 'retry') { load(); setOpen(true); } else if (e.target.classList.contains('zm-fab')) setOpen(true); });
   document.body.appendChild(root); window.addEventListener('message', onMsg);
-  window.ZMP = { ver: '0.1', dispose: dispose }; load(); setOpen(open);
+  window.ZMP = { ver: '0.1.1', dispose: dispose }; load(); setOpen(open);
   function hook(t) {
     try {
       if (gone || !armed || typeof t !== 'string' || !t.trim() || t.indexOf('〔檔') >= 0 || /^\s*[（(]場外/.test(t) || roleNow() !== ROLE) return t;

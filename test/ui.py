@@ -50,6 +50,9 @@ with sync_playwright() as p:
     x=st(f);pg.evaluate('DROP=true');f.click('[data-a=pass]');f.click('[data-a=dopass]');f.wait_for_selector('[data-a=undo]',timeout=15000);ok('沒有送到' in f.inner_text('#mBody'),'沒送到會問');f.click('[data-a=undo]');ok(st(f)==x,'撤回回到原狀');pg.evaluate("DROP=false;document.querySelector('textarea').value=''")
     # 重新整理沿用本機
     x=f.evaluate(line);L=pg.evaluate('LIST');lg=f.evaluate('ZMT.V.log.length');pg.close();pg,f=page(cx,'c1',L);idle(pg,f);ok(f.evaluate(line)==x and f.evaluate('ZMT.V.log.length')==lg,'重新整理沿用本機')
+    x=f.evaluate(line);f.click('[data-a=menu]');f.click('[data-a=reread]');pg.wait_for_timeout(500);ok(f.evaluate(line)==x,'從對話重讀')
+    # 平台摘要不會被當成回覆
+    h=f.evaluate('ZMT.V.snaps.at(-1).h');pg.evaluate("LIST.push({r:'a',t:'剧情摘要'});rend()");pg.wait_for_timeout(3000);ok(f.evaluate('ZMT.V.snaps.at(-1).h')==h and '摘要' not in f.inner_text('#stream'),'摘要不算回覆');pg.evaluate('LIST.pop();rend()')
     # 長對話＋清本機
     for i in range(22):
         if f.evaluate(G+".cand"): f.click('[data-a=cy]') 

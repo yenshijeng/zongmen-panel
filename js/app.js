@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.1.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.1.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -15,9 +15,10 @@
   var rid = function (n) { var a = '23456789abcdefghjkmnpqrstuvwxyz', r = ''; crypto.getRandomValues(new Uint8Array(n)).forEach(function (x) { r += a[x % a.length]; }); return r; };
   var hash = function (s) { s = s.replace(/\s+/g, ''); var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + s.length; };
 
+  var SUM = /^[#\s]*(📍|[剧劇]情摘要)/;                        /* 平台自動插入的摘要，不是回覆 */
   /* ================= 對齊 ================= */
   function scanLine(list) { for (var i = list.length - 1; i >= 0; i--) if (list[i].r === 'u') { var x = L.dec(list[i].t); if (x) { x.i = i; x.text = list[i].t; return x; } } return null; }
-  function replyAfter(list, i) { var r = null; for (var k = i + 1; k < list.length && list[k].r !== 'u'; k++) if (!/^#*\s*📍/.test(list[k].t)) { var x = L.reply(list[k].t); if (!r || x.ok) r = { t: list[k].t, x: x }; } return r; }
+  function replyAfter(list, i) { var r = null; for (var k = i + 1; k < list.length && list[k].r !== 'u'; k++) if (!SUM.test(list[k].t)) { var x = L.reply(list[k].t); if (!r || x.ok) r = { t: list[k].t, x: x }; } return r; }
   function applyReply(r) {
     var p = top(); if (!p || !r) return; var h = hash(r.t); if (p.h === h) return;
     var again = !!p.h; if (again && p.dirty) toast('這則回覆換過了。之後在面板排的事已退回，請再看一次');
@@ -139,8 +140,10 @@
     }).join('');
     $('goal').innerHTML = goal(s);
     /* 右：門主與弟子 */
+    var fj = document.activeElement && document.activeElement.getAttribute('data-job');
     $('ppl').innerHTML = person(s, 'me') + s.dis.map(function (x) { return person(s, x.id); }).join('') + '<p class="dim">雜役 ' + s.w + '／' + E.cap(s) + ' 人。每三人抵一個工，平時種糧，冬天沒有收成。</p>';
     $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
+    if (fj) { var fe = $('ppl').querySelector('[data-job="' + fj + '"]'); if (fe) fe.focus(); }
     drawStream(); saws(s);
   }
   function goal(s) {
@@ -164,7 +167,7 @@
   function drawStream() {
     var li = msgs.length - 1, p = top(), h = msgs.map(function (m, i) {
       if (m.r === 'u') { var ru = L.ruling(m.t).replace(CHAT, '').trim(); return '<div class="u">' + (ru ? '<details' + (i >= li - 1 ? ' open' : '') + '><summary>面板結算</summary>' + esc(ru) + '</details>' : '') + '<p>' + esc(L.userText(m.t)) + '</p></div>'; }
-      if (/^#*\s*📍/.test(m.t)) return ''; var x = L.reply(m.t), o = i === li && !busy && x.opts.length ? '<div class="opts">' + x.opts.map(function (t) { return '<button data-a="opt" data-s="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' : '';
+      if (SUM.test(m.t)) return ''; var x = L.reply(m.t), o = i === li && !busy && x.opts.length ? '<div class="opts">' + x.opts.map(function (t) { return '<button data-a="opt" data-s="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' : '';
       return '<div class="a">' + (x.place ? '<h5>' + esc(x.place) + '</h5>' : '') + para(x.body) + o + '</div>';
     }).join('');
     if (p && !p.seen) h += '<div class="u wait"><p>' + esc(p.text) + '</p></div>'; if (!h) h = '<p class="dim">' + (V.cont ? '寫下一句話或按「過這一旬」，劇情會接著先前的進度寫下去。' : '門派立好了，等第一段劇情。') + '</p>';
@@ -218,7 +221,7 @@
     var v = { fight: '跟' + foe + '動手', talk: '跟' + foe + '交涉', sneak: '潛進' + foe + '那裡', ask: '向' + foe + '打聽' }[A.kind]; go(b, pre + r.say + '日期不變。', (id === 'me' ? '我' : '我讓' + N) + v + '。' + how, [N + E.ACT[A.kind] + '（' + foe + '）：' + (r.ok ? '成' : '敗')]); setTab('mid');
   }
   function mLog() { var g = {}, o = []; V.log.forEach(function (x) { if (!g[x.t]) { g[x.t] = []; o.push(x.t); } g[x.t].push(x.s); }); modal('<h3>江湖紀事</h3>' + (o.length ? o.reverse().map(function (t) { return '<h4>' + E.date(t) + '</h4><ul>' + g[t].map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>'; }).join('') : '<p class="dim">還沒有紀錄。</p>')); }
-  function mMenu() { modal('<h3>存檔</h3><p>進度存在這個瀏覽器，每則對話也帶著完整狀態，換裝置打開同一個對話就會接回來。紀事只存在這台。</p>' + (canStore ? '' : '<p class="r">這個瀏覽器不讓面板存檔，重新整理後會從對話接回。</p>') + '<div class="row"><button data-a="exp">匯出存檔碼</button><button data-a="imp">匯入存檔碼</button></div><textarea id="code" rows="4" placeholder="存檔碼"></textarea><div class="row"><button data-a="log">江湖紀事</button><button data-a="refound">重新立派</button></div><p class="dim">面板 v' + VER + '</p>'); }
+  function mMenu() { modal('<h3>存檔</h3><p>進度存在這個瀏覽器，每則對話也帶著完整狀態，換裝置打開同一個對話就會接回來。紀事只存在這台。</p>' + (canStore ? '' : '<p class="r">這個瀏覽器不讓面板存檔，重新整理後會從對話接回。</p>') + '<div class="row"><button data-a="exp">匯出存檔碼</button><button data-a="imp">匯入存檔碼</button></div><textarea id="code" rows="4" placeholder="存檔碼"></textarea><div class="row"><button data-a="log">江湖紀事</button><button data-a="reread">從對話重讀</button><button data-a="refound">重新立派</button></div><p class="dim">數字和對話對不上時按「從對話重讀」。面板 v' + VER + '</p>'); }
 
   document.addEventListener('click', function (e) {
     var f = e.target.closest('[data-f]'); if (f) { var k = f.getAttribute('data-f'), v = f.getAttribute('data-v'); if (k === 'dis') { var i = F.dis.indexOf(+v); if (i >= 0) F.dis.splice(i, 1); else { if (F.dis.length > 1) F.dis.shift(); F.dis.push(+v); } } else F[k] = k === 'sex' ? v : +v; paintF(); return; }
@@ -231,6 +234,7 @@
     else if (a === 'cy' || a === 'cn') { var s0 = E.takeCand(V.s, a === 'cy'); free('', s0, s0.replace(/。$/, '')); }
     else if (a === 'stuck') pend(); else if (a === 'undo') { closeM(); undo(); toast('已撤回'); } else if (a === 'resend') { closeM(); if (busy) return toast('AI 還在回覆，請稍候'); var p = top(); p.at = Date.now(); post({ t: 'fill', n: V.n, text: p.raw || build(V.n, p.sent, p.say, p.text) }); draw(); }
     else if (a === 'keep') { V.asked = 1; V.cont = 1; V.snaps = []; V.aid = rid(3); save(); closeM(); draw(); }
+    else if (a === 'reread') { if (!scanLine(msgs)) return toast('畫面上的訊息沒有帶進度，請先回聊天往上翻'); ST.set('old:' + role + ':' + conv, V); V = null; ST.del(key()); closeM(); sync({ msgs: msgs, op: false, total: msgs.length }); }
     else if (a === 'refound') { if (V && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = '再按一次，確定重新立派'; return; } if (V) { ST.set('old:' + role + ':' + conv, V); ST.del(key()); } V = null; sig = ''; fDone = false; lost = false; closeM(); post({ t: 'arm' }); draw(); }
     else if (a === 'exp') ST.exportCodeZ(V).then(function (c) { $('code').value = c; $('code').select(); try { navigator.clipboard.writeText(c).then(function () { toast('已複製存檔碼'); }, function () { toast('請自行複製存檔碼'); }); } catch (x) {} });
     else if (a === 'imp') ST.importCodeZ($('code').value).then(function (v) { if (!v || v.v !== 1 || !v.s || !v.s.u) throw 0; if (v.role !== role) return toast('這是另一張卡的存檔碼'); if (!L.dec(L.enc('x', 1, v.s))) throw 0; ST.set('old:' + role + ':' + conv, V); var n0 = V.n; V = { v: 1, role: role, aid: V.aid, n: n0, s: v.s, notes: [], log: v.log || [], snaps: V.snaps.slice(-1), cont: 1, asked: 1 }; if (top()) { top().dirty = true; top().h = top().h || ''; } save(); closeM(); draw(); toast('已匯入'); }).catch(function () { toast('存檔碼讀不出來'); });
