@@ -44,3 +44,5 @@ aside{overflow:auto;padding:12px;background:var(--pan)}#left{grid-area:left;bord
 #mid footer{padding:8px 10px}.acts button{padding:6px 10px}input,select,textarea{font-size:16px}.acts select{font-size:16px;flex:1}#stream{padding:14px}}
 @media(prefers-reduced-motion:reduce){#busy i{animation:none}}
 @media(max-width:860px){.res small span{display:none}.tt b{font-size:14px;line-height:1.35}#toast{bottom:auto;top:130px;width:max-content}}
+/* 手機頂欄固定兩列：門匾與按鈕、日期與錢糧 */
+@media(max-width:860px){#top nav{order:1;margin-left:auto}.tt{order:2;flex:1 0 auto}.tt b{white-space:nowrap}.res{order:3;flex:0 0 auto}#top:before{content:"";order:1;flex-basis:100%;height:0;order:2}.plaque{order:0}}
