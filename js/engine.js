@@ -1,0 +1,215 @@
+/* 門派引擎：純函式，不碰畫面。S 是目前狀態，所有骰子都用狀態裡的種子，回溯後同樣的安排得到同樣結果 */
+(function (G) {
+  var D = G.ZMD, E = {};
+  var cp = function (v) { return JSON.parse(JSON.stringify(v)); };
+  var cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  E.cp = cp;
+  /* ---------- 骰子 ---------- */
+  function rnd(S) { S.seed = (Math.imul(S.seed, 1664525) + 1013904223) >>> 0; var t = S.seed; t ^= t >>> 15; t = Math.imul(t, 0x2c1b3c6d); t ^= t >>> 12; return (t >>> 0) / 4294967296; }
+  function ri(S, a, b) { return a + Math.floor(rnd(S) * (b - a + 1)); }
+  function hit(S, p) { return rnd(S) < p; }
+  function pick(S, a) { return a[Math.floor(rnd(S) * a.length)]; }
+  /* ---------- 日期：t＝從靖武二十四年正月上旬起算的旬數 ---------- */
+  var MN = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'], XN = ['上旬', '中旬', '下旬'];
+  E.month = function (t) { return Math.floor(t / 3) % 12; };
+  E.xun = function (t) { return MN[E.month(t)] + '月' + XN[t % 3]; };
+  E.date = function (t) { var y = 24 + Math.floor(t / 36), c = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']; return '靖武' + c[Math.floor(y / 10)].replace('一', '') + '十' + c[y % 10] + '年' + E.xun(t); };
+  E.T0 = 8;                                                   /* 三月下旬立派 */
+  /* 沉睡→微動（六月上旬）→共鳴（九月上旬）→將化形（十二月上旬） */
+  E.pearl = function (t) { return t >= 33 ? 3 : t >= 24 ? 2 : t >= 15 ? 1 : 0; };
+  E.pearlNext = function (t) { return t >= 33 ? 0 : (t >= 24 ? 33 : t >= 15 ? 24 : 15) - t; };
+  /* ---------- 查詢 ---------- */
+  E.realm = function (lv) { return lv < 1 ? '未入境' : D.REALM[Math.floor((lv - 1) / 3)] + D.STEP[(lv - 1) % 3]; };
+  E.big = function (lv) { return lv < 1 ? '未入境' : D.REALM[Math.floor((lv - 1) / 3)]; };
+  E.fame = function (w) { var i = 0; D.FAME.forEach(function (f, k) { if (w >= f[0]) i = k; }); return i; };
+  E.heads = function (S) { return 1 + S.dis.length + S.w; };
+  E.cap = function (S) { return 6 + S.b[5] * 4; };
+  E.price = function (S) { return S.u.place === 3 ? 4 : 3; };
+  E.moneyWord = function (g) { return g < 20 ? '拮据' : g < 70 ? '尚可' : g < 160 ? '寬裕' : '富足'; };
+  E.foodWord = function (S) { var r = S.f / E.heads(S); return r < 2 ? '短缺' : r < 5 ? '勉強' : r < 10 ? '充足' : '有餘'; };
+  E.upkeep = function (S) { return 2 + S.dis.length + Math.floor(S.b.reduce(function (a, b) { return a + b; }, 0) * 0.7); };
+  E.mlvEff = function (S) { return S.m.lv - (S.u.way === 0 && S.t < E.T0 + 9 ? 1 : 0); };   /* 魂穿前三個月身體還不熟 */
+  E.who = function (S, id) { return id === 'me' ? S.m : S.dis.filter(function (x) { return x.id === id; })[0]; };
+  E.nameOf = function (S, id) { return id === 'me' ? S.u.name : D.P[id].n; };
+  E.canJob = function (S, id, j) {
+    var J = D.JOB[j], x = E.who(S, id); if (!J || !x) return '沒有這件差事';
+    if (J.who.indexOf(id === 'me' ? 'm' : 'd') < 0) return '這件事不歸他做';
+    if (x.back) return '還在路上';
+    if (x.inj && j !== 'r') return '傷還沒好';
+    if (J.need != null && !S.b[J.need]) return '要先有' + D.B[J.need].n;
+    if (j === 'b' && S.pj < 0) return '現在沒有在蓋的建築';
+    return '';
+  };
+  E.setJob = function (S, id, j) { var e = E.canJob(S, id, j); if (!e) E.who(S, id).job = j; return e; };
+  /* ---------- 立派 ---------- */
+  function mk(id) { return { id: id, lv: D.P[id].lv, xp: 0, mood: 0, job: 'x', back: 0, inj: 0, mv: 0 }; }
+  E.found = function (u, seed) {
+    var ids = (u.dis || [0, 1]).slice(0, 2);
+    return { v: 1, t: E.T0, stage: 0, g: 60, f: 45, w: 4, fame: u.place === 0 ? 3 : 0, win: 0, hungry: 0, edge: 0,
+      m: { lv: u.way === 0 ? 5 : 2, xp: 0, job: 'x', back: 0, inj: 0 }, b: [0, 0, 0, 0, 0, 0], pj: -1, pw: 0,
+      dis: ids.map(mk), cand: '', gone: [], know: [], used: 0, seed: (seed >>> 0) || 1,
+      u: { name: u.name, sex: u.sex, age: u.age, way: u.way, place: u.place, wp: u.wp, sect: u.sect, aim: u.aim, look: u.look || '' } };
+  };
+  /* ---------- 面板內操作（不耗旬） ---------- */
+  E.build = function (S, i) {
+    var L = S.b[i]; if (S.pj >= 0) return '一次只能蓋一座'; if (L >= 2) return '第一版最高二級';
+    if (L === 1 && S.stage < 1) return '要先到「立足」才能升二級';
+    var c = D.B[i].cost[L]; if (S.g < c) return '銀兩不夠，要 ' + c + ' 兩';
+    S.g -= c; S.pj = i; S.pw = D.B[i].work[L]; return '';
+  };
+  E.cancelBuild = function (S) { if (S.pj < 0) return '沒有在蓋的建築'; var c = D.B[S.pj].cost[S.b[S.pj]]; S.g += Math.floor(c / 2); S.pj = -1; S.pw = 0;[S.m].concat(S.dis).forEach(function (x) { if (x.job === 'b') x.job = 'x'; }); return ''; };
+  E.buyFood = function (S, g) { g = Math.floor(g); if (!(g > 0)) return '數量不對'; if (S.g < g) return '銀兩不夠'; if (S.f + g * E.price(S) > 999) return '糧倉放不下'; S.g -= g; S.f += g * E.price(S); return ''; };
+  /* 投奔者：收或不收。回傳給 AI 的裁定句 */
+  E.takeCand = function (S, yes) {
+    var c = S.cand; S.cand = ''; if (!c) return '';
+    if (c[0] === 'w') { var n = Math.min(+c.slice(1), E.cap(S) - S.w); if (yes) S.w += n; return yes ? '門主收下 ' + n + ' 名流民當雜役。' : '門主沒有收下流民，他們離開了。'; }
+    var id = +c, P = D.P[id];
+    if (yes && S.dis.length < 6) { S.dis.push(mk(id)); return '門主收' + P.n + '入門。'; }
+    S.gone.push(id); return '門主沒有收' + P.n + '，他離開了。'.replace('他', P.sex === '女' ? '她' : '他');
+  };
+  E.candText = function (S) { var c = S.cand; if (!c) return ''; if (c[0] === 'w') return c.slice(1) + ' 名流民想留下來當雜役'; var P = D.P[+c]; return P.n + '（' + P.sex + '，' + P.age + '，' + P.from + '，' + E.realm(P.lv) + '，' + P.way + '）想拜入門下'; };
+  /* ---------- 修煉與突破 ---------- */
+  function train(S, x, base, me, note) {
+    var k = 1 + S.b[1] * 0.25 + S.b[2] * 0.1 + (S.u.place === 2 ? 0.1 : 0);
+    if (me && S.u.way === 1) k *= 2;                          /* 身穿：進步約為常人兩倍 */
+    var need = 100 * (1 + Math.floor((x.lv - 1) / 3) * 0.35);
+    x.xp += base * k / need * 100;
+    if (x.xp < 100) return;
+    if (x.lv % 3 === 0) { x.xp = 100; return; }               /* 跨大境界要有契機 */
+    if (x.lv >= 12) { x.xp = 100; return; }
+    x.lv++; x.xp = 0; note(x);
+  }
+  function chance(S, x, p, note) { if (x.lv % 3 === 0 && x.xp >= 100 && x.lv < 12 && hit(S, p + S.b[2] * 0.08)) { x.lv++; x.xp = 0; note(x, 1); } }
+  function hurt(S, x, a, b) { x.inj = Math.max(x.inj, Math.max(1, ri(S, a, b) - (S.b[3] ? 1 : 0))); x.job = 'r'; }
+  var HW = function (n) { return n >= 3 ? '重傷' : n === 2 ? '受傷' : '擦傷'; };
+  /* ---------- 過一旬。回傳 { say:裁定, log:紀事, sum:{gi,go,fi,fo} } ---------- */
+  E.pass = function (S) {
+    var say = [], big = [], inG = 0, outG = 0, inF = 0, outF = 0, g0 = S.g, f0 = S.f, back0;
+    var edge = S.edge; S.edge = 0; S.t++; S.used = 0;
+    var all = [{ id: 'me', x: S.m, lv: E.mlvEff(S) }].concat(S.dis.map(function (x) { return { id: x.id, x: x, lv: x.lv }; }));
+    var nm = function (o) { return E.nameOf(S, o.id); };
+    var up = function (o) { return function (x, jump) { big.push(nm(o) + (jump ? '抓住契機，跨入' : '進境，升到') + E.realm(x.lv)); }; };
+    var teach = S.m.job === 'c' && !S.m.inj, tool = S.b[4] * 0.06 + edge * 0.08, works = Math.floor(S.w / 3), builder = 0, guard = 0;
+    all.forEach(function (o) { o.x.mv = 0; });
+    if (S.cand) { say.push(S.cand[0] === 'w' ? '流民等不到答覆，已經走了' : D.P[+S.cand].n + '等不到答覆，已經走了'); if (S.cand[0] !== 'w') S.gone.push(+S.cand); S.cand = ''; }
+    all.forEach(function (o) {
+      var x = o.x, j = x.job, N = nm(o), p, n, note = up(o), me = o.id === 'me';
+      if (x.inj > 0) { x.inj--; if (!x.inj) { say.push(N + '的傷好了'); x.job = 'x'; } if (!me && x.mood < 0) x.mood++; return; }
+      if (j !== 'x' && j !== 'r' && j !== 'c') train(S, x, 3, me, note);
+      if (j === 'x') train(S, x, 13 * (!me && teach ? 1.4 : 1), me, note);
+      else if (j === 'c') { train(S, x, 4, me, note); say.push(N + '這旬親自教弟子練功'); }
+      else if (j === 'r') { if (!me && x.mood < 2) x.mood++; }
+      else if (j === 'b') builder++;
+      else if (j === 'g') guard++;
+      else if (j === 'e') {
+        p = cl(0.55 + (o.lv - 3) * 0.05 + tool, 0.3, 0.93); n = Math.round((8 + o.lv * 1.5 + ri(S, 0, 4)) * (S.u.place === 1 ? 1.2 : 1));
+        if (hit(S, p)) { inG += n; if (hit(S, 0.6)) S.fame += 1; say.push(N + '護送商隊：成，收銀兩 ' + n); chance(S, x, 0.15, note); }
+        else { var h = hit(S, 0.4); if (h) hurt(S, x, 1, 2); big.push(N + '護送商隊：未成，沒有收到錢' + (h ? '，' + HW(x.inj) : '，人沒事')); if (h) chance(S, x, 0.2, note); }
+      }
+      else if (j === 'f') {
+        if (!x.back) { x.back = 1; say.push(N + '接了遠鏢上路，下旬才回來'); return; }
+        x.back = 0; p = cl(0.48 + (o.lv - 4) * 0.05 + tool, 0.2, 0.9); n = Math.round((24 + o.lv * 3 + ri(S, 0, 8)) * (S.u.place === 1 ? 1.2 : 1));
+        if (hit(S, p)) { inG += n; S.fame += 3; big.push(N + '走完遠鏢回來：成，收銀兩 ' + n); chance(S, x, 0.25, note); }
+        else { hurt(S, x, 2, 4); big.push(N + '遠鏢被劫：未成，沒有收到錢，' + HW(x.inj) + '回來'); chance(S, x, 0.3, note); }
+        if (x.job === 'f') x.job = 'x';
+      }
+      else if (j === 'm') { if (hit(S, 0.88)) { n = 5 + S.b[3] * 4 + ri(S, 0, 3); inG += n; if (hit(S, 0.5)) S.fame += 1; say.push(N + '替鎮民看病，收銀兩 ' + n); } else big.push(N + '看病出了差錯：病人家屬上門理論，這旬沒有收入'); }
+      else if (j === 'h') {
+        p = cl(0.62 + o.lv * 0.03, 0.4, 0.92); n = Math.round((7 + o.lv + ri(S, 0, 4)) * (S.u.place === 4 ? 1.3 : 1));
+        if (hit(S, p)) { inF += n; say.push(N + '打獵：成，得糧食 ' + n); } else { var h2 = hit(S, 0.25); if (h2) hurt(S, x, 1, 1); say.push(N + '打獵：未成，空手而回' + (h2 ? '，' + HW(x.inj) : '')); }
+      }
+      else if (j === 't') { if (hit(S, cl(0.6 + o.lv * 0.03, 0, 0.9))) { S.edge = 1; big.push(N + '打探到一條消息：「' + pick(S, D.RUMOR) + '」'); } else say.push(N + '打探：未成，沒有任何消息'); }
+      else if (j === 'a') say.push(N + '下山招人');
+    });
+    /* 建設 */
+    if (S.pj >= 0) {
+      S.pw -= builder + works;
+      if (S.pw <= 0) { S.b[S.pj]++; S.fame += 2; big.push(D.B[S.pj].n + '完工，現在' + (S.b[S.pj] === 1 ? '一' : '二') + '級'); S.pj = -1; S.pw = 0; all.forEach(function (o) { if (o.x.job === 'b') o.x.job = 'x'; }); }
+      else say.push(D.B[S.pj].n + (builder + works ? '還在蓋' : '停工，沒有人出工'));
+    }
+    if (S.b[4]) { inG += S.b[4] * 3; say.push('鑄兵房修農具，收銀兩 ' + S.b[4] * 3); }
+    S.fame += S.b[0];
+    /* 雜役種糧，冬天沒有收成 */
+    var mo = E.month(S.t), winter = mo === 10 || mo === 11 || mo === 0; if (!winter) inF += Math.round(S.w * 1.5);
+    /* 每旬小事 */
+    var ev = event(S, guard, big); inG += ev.g > 0 ? ev.g : 0; outG += ev.g < 0 ? -ev.g : 0; inF += ev.f > 0 ? ev.f : 0; outF += ev.f < 0 ? -ev.f : 0;
+    /* 開銷 */
+    var up1 = E.upkeep(S), eat = E.heads(S); outG += up1; outF += eat;
+    S.g += inG - outG; S.f += inF - outF;
+    if (S.g < 0) { outG += S.g; S.g = 0; S.dis.forEach(function (x) { x.mood = cl(x.mood - 1, -5, 5); }); big.push('銀兩見底，弟子有怨言'); }
+    if (S.f < 0) { outF += S.f; S.f = 0; S.hungry = Math.min(9, S.hungry + 1); big.push('斷糧第 ' + S.hungry + ' 旬'); if (S.hungry >= 2) S.dis.forEach(function (x) { x.mood = cl(x.mood - 1, -5, 5); }); if (S.w > 0) { var q = Math.min(S.w, 2); S.w -= q; big.push(q + ' 名雜役離開'); } }
+    else S.hungry = 0;
+    /* 求去 */
+    var lv = S.dis.filter(function (x) { return x.mood <= -4 && !x.back; })[0];
+    if (lv && hit(S, 0.5)) { S.dis.splice(S.dis.indexOf(lv), 1); S.gone.push(lv.id); big.unshift(D.P[lv.id].n + '離開門派，不回來了'); }
+    /* 投奔 */
+    if (!S.cand) {
+      var pr = 0.12 + S.b[5] * 0.1 + E.fame(S.fame) * 0.05 + (S.m.job === 'a' ? 0.4 : 0) + (S.u.place === 0 ? 0.08 : 0), pool = D.P.map(function (_, i) { return i; }).filter(function (i) { return !E.who(S, i) && S.gone.indexOf(i) < 0 && D.P[i].lv <= 5 + S.stage * 2; });
+      if (S.dis.length < 6 && pool.length && hit(S, pr)) { S.cand = String(pick(S, pool)); big.push(E.candText(S) + '，人在山門外等門主答覆'); }
+    }
+    if (S.m.job === 'a') S.m.job = 'x';
+    S.dis.forEach(function (x) { if (x.job === 'm' && !S.b[3]) x.job = 'x'; });
+    S.fame = cl(S.fame, 0, 999); S.g = cl(S.g, 0, 9999); S.f = cl(S.f, 0, 999);
+    /* 階段 */
+    var st = S.stage; if (st === 0 && S.b[0] >= 1 && S.dis.length >= 3 && S.fame >= 25) S.stage = 1;
+    if (S.stage === 1 && st === 1 && S.fame >= 80 && S.win && S.b.filter(function (b) { return b >= 2; }).length >= 2) S.stage = 2;
+    if (S.stage > st) big.unshift('門派正式稱得上「' + D.STAGE[S.stage] + '」');
+    if (E.pearl(S.t) > E.pearl(S.t - 1)) big.unshift('珠子起了變化，進入「' + D.PEARL[E.pearl(S.t)] + '」：' + D.PEARL_NOTE[E.pearl(S.t)] + '，這件事只有門主自己知道');
+    var sum = { gi: inG, go: outG, fi: inF, fo: outF, dg: S.g - g0, df: S.f - f0 };
+    var head = '過旬，現在是' + E.xun(S.t) + '。';
+    var money = '這旬銀兩收入合計 ' + inG + ' 兩、支出合計 ' + outG + ' 兩；糧食進 ' + inF + '、出 ' + outF + '，都已入帳。';
+    var body = (big.length ? '重點演：' + big[0] + '。' + big.slice(1).map(function (s) { return s + '。'; }).join('') : '');
+    var rest = say.length ? '其他一句帶過：' + say.join('；') + '。' : '';
+    return { say: head + body + rest + money, log: big.concat(say), sum: sum };
+  };
+  function event(S, guard, big) {
+    var tot = D.EV.reduce(function (a, e) { return a + e.w; }, 0), r = rnd(S) * tot, k = 'none', o = { g: 0, f: 0 }, n, x;
+    for (var i = 0; i < D.EV.length; i++) { r -= D.EV[i].w; if (r < 0) { k = D.EV[i].k; break; } }
+    var home = S.dis.filter(function (d) { return !d.back && !d.inj; });
+    if (k === 'thief') { if (guard || S.b[0] >= 2) { S.fame += 1; big.push('夜裡有賊摸上山，被守山的人趕跑，沒有損失'); } else { n = Math.min(S.g, ri(S, 3, 7)); o.g = -n; if (n) big.push('夜裡有賊摸上山，偷走銀兩 ' + n + '，沒有抓到人'); } }
+    else if (k === 'rain') { if (S.pj >= 0) { S.pw++; big.push('連日大雨，工程拖慢'); } else { n = Math.min(S.f, ri(S, 2, 6)); o.f = -n; if (n) big.push('連日大雨，倉裡發霉丟掉糧食 ' + n); } }
+    else if (k === 'merchant') { n = ri(S, 4, 9); o.g = n; big.push('過路商隊借宿一晚，留下銀兩 ' + n); }
+    else if (k === 'refugee') { n = Math.min(ri(S, 1, 3), E.cap(S) - S.w); if (n > 0 && !S.cand) { S.cand = 'w' + n; big.push(n + ' 名流民想留下來當雜役，在山門外等門主答覆'); } }
+    else if (k === 'sick') { x = home.length ? pick(S, home) : null; if (x) { if (S.b[3]) big.push(D.P[x.id].n + '染了風寒，藥房有藥，已經退燒'); else { x.inj = 1; x.job = 'r'; big.push(D.P[x.id].n + '染了風寒，要躺一旬'); } } }
+    else if (k === 'thanks') { n = ri(S, 3, 8); o.f = n; S.fame += 1; big.push('山下農家送來糧食 ' + n + '，謝門裡先前幫忙'); }
+    else if (k === 'quarrel') { if (home.length >= 2) { x = home[0].mood <= home[1].mood ? home[0] : home[1]; x.mood = cl(x.mood - 1, -5, 5); big.push(D.P[home[0].id].n + '和' + D.P[home[1].id].n + '為了分工吵起來，還沒和好'); } }
+    else if (k === 'beast') { if (guard) { n = ri(S, 6, 10); o.f = n; big.push('野豬闖進菜地，被守山的人打死，得糧食 ' + n); } else { n = Math.min(S.f, ri(S, 3, 7)); o.f = -n; if (n) big.push('野豬闖進菜地，毀掉糧食 ' + n); } }
+    else if (k === 'spar') { x = home.length ? pick(S, home) : null; if (x) { x.mood = cl(x.mood + 1, -5, 5); S.fame += 1; big.push('路過的武人來切磋，' + D.P[x.id].n + '和他打成平手，彼此服氣'); } }
+    else if (k === 'old') { x = home.length ? pick(S, home) : null; if (x) big.push(D.P[x.id].n + '收到舊識託人帶來的口信，看完沒有說內容'); }
+    return o;
+  }
+  /* ---------- 當場判定：動手、交涉、潛入、打聽。戰鬥制度定案（M4）前先一擲定勝負 ---------- */
+  E.ACT = { fight: '動手', talk: '交涉', sneak: '潛入', ask: '打聽' };
+  E.DIFF = [['容易', 0.8], ['普通', 0.6], ['困難', 0.38], ['極難', 0.15]];
+  E.actP = function (S, id, kind, arg) {
+    var x = E.who(S, id); if (!x) return 0; var lv = id === 'me' ? E.mlvEff(S) : x.lv;
+    if (kind === 'fight') return cl(0.5 + (lv - arg) * 0.15 - (x.inj ? 0.2 : 0), 0.05, 0.95);
+    return cl(E.DIFF[arg][1] + (kind === 'sneak' ? (lv - 4) * 0.03 : 0) - (x.inj ? 0.1 : 0), 0.05, 0.95);
+  };
+  E.act = function (S, id, kind, arg, foe) {
+    var p = E.actP(S, id, kind, arg), ok = hit(S, p), N = E.nameOf(S, id), x = E.who(S, id), up = '', first = !S.used, s;
+    foe = foe || '對方'; S.used = 1;
+    var note = function (y) { up = N + '在生死關頭抓住契機，跨入' + E.realm(y.lv) + '。'; };
+    if (kind === 'fight') {
+      if (ok) { if (first) { S.fame = cl(S.fame + (arg >= 7 ? 4 : 2), 0, 999); } S.win = 1; s = '動手，結果：勝。' + N + '打贏' + foe + '（' + E.big(arg) + '），' + pick(S, ['三合之內分出高下', '硬拚之後佔了上風', '抓住一個破綻得手']) + '，沒有受重傷。沒有得到錢糧物品。'; chance(S, x, 0.12, note); }
+      else { hurt(S, x, 1, arg - x.lv >= 4 ? 4 : 2); s = '動手，結果：敗。' + N + '打不過' + foe + '（' + E.big(arg) + '），' + pick(S, ['兵器被震脫手', '被看穿起手，挨了重重一下', '第二合就跟不上對方的步子']) + '，' + HW(x.inj) + '，要養 ' + x.inj + ' 旬。'; chance(S, x, 0.2, note); }
+    } else {
+      var A = E.ACT[kind];
+      s = A + '，結果：' + (ok ? '成。' + N + { talk: '說動了' + foe + '，對方讓了一步，但開口要一個人情', sneak: '沒有被發現，看清了裡面的情形，沒有帶走東西', ask: '問到了要問的事' }[kind] + '。' : '未成。' + { talk: foe + '不肯讓步，話說到這裡為止', sneak: N + '半途被發現，只能退回來，沒有拿到任何東西，也沒有看到有用的線索', ask: N + '沒有問到任何線索' }[kind] + '。');
+    }
+    return { ok: ok, p: p, say: s + up };
+  };
+  /* ---------- AI 回覆的記錄：只收心情與見到珠子 ---------- */
+  E.applyRec = function (S, rec) {
+    var out = [];
+    (rec.mood || []).forEach(function (m) {
+      var x = S.dis.filter(function (d) { return D.P[d.id].n === m[0]; })[0]; if (!x || x.mv || !m[1]) return;   /* 每旬每人最多變 1 */
+      x.mv = 1; x.mood = cl(x.mood + (m[1] > 0 ? 1 : -1), -5, 5); out.push(m[0] + '心情 ' + (m[1] > 0 ? '+1' : '-1'));
+    });
+    (rec.saw || []).forEach(function (n) { if (E.saw(S, n)) out.push(n + '看見了珠子'); });
+    return out;
+  };
+  E.saw = function (S, n) { n = String(n || '').replace(/[|,;〕〔\s]/g, '').slice(0, 6); if (!n || n === S.u.name || n === '無' || n === '名字' || S.know.indexOf(n) >= 0 || S.know.length >= 8) return false; S.know.push(n); return true; };
+  E.rnd = rnd;
+  G.ZME = E;
+})(typeof window === 'undefined' ? globalThis : window);

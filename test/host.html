@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>假聊天頁</title><style>body{margin:0;font:14px sans-serif}#chat{height:70vh;overflow:auto}.message-item{border:1px solid #ccc;margin:4px;padding:4px}</style>
+<div id="chat"></div><textarea class="uni-textarea-textarea"></textarea><button data-lt="send">送出</button>
+<script>
+/* 照版面規則處理訊息，只留最近 30 則，和真站一樣 */
+var bs=null,SENT=[],DROP=false,NR=0,REP=null,KEEP=30,LIST=[];window.luna={beforeSend:function(f){bs=f}};
+var R;fetch('../loader/rules.json').then(r=>r.json()).then(r=>{R=r;rend()});
+function rx(f){var m=f.match(/^\/([\s\S]+)\/(\w*)$/);return m?new RegExp(m[1],m[2]):f}
+function fmt(t){t=t.replace(/</g,'&lt;');R.forEach(r=>{if(r.id!=='zm-panel')t=typeof rx(r.find)==='string'?t.split(r.find).join(r.replace):t.replace(rx(r.find),r.replace)});return t.split(/\n\n+/).map(p=>'<p>'+p.replace(/\n/g,'<br>')+'</p>').join('')}
+function rend(all){var c=document.getElementById('chat');c.innerHTML='';(all?LIST:LIST.slice(-KEEP)).forEach(m=>{var d=document.createElement('div');d.className='message-item '+(m.r==='u'?'is-user':'is-ai');d.innerHTML='<div class="message-bubble">'+fmt(m.t)+'</div><span>複製 重新生成</span>';c.appendChild(d)});c.scrollTop=1e9}
+LIST.push({r:'a',t:'[[ZM_OP]]三月初七，子時。珠子落進掌心。'});
+function rep(u){NR++;if(REP)return REP(u,NR);return '【記】地點=山門前｜在場=石礪、韓奎\n【記】心情 石礪=+1\n【選】第一條路'+NR+'｜第二條路｜第三條路\n【文】\n\n第'+NR+'段旁白。\n\n石礪：「知道了。」'}
+document.querySelector('[data-lt=send]').onclick=function(){var ta=document.querySelector('textarea'),t=ta.value;if(!t||DROP)return;if(bs)t=bs(t)||t;ta.value='';SENT.push(t);LIST.push({r:'u',t:t});rend();setTimeout(()=>{LIST.push({r:'a',t:rep(t)});rend()},300)};
+function boot(conv){window.__zmConv=conv;fetch('../loader/loader.js').then(r=>r.text()).then(c=>(0,eval)(c.split('https://yenshijeng.github.io/zongmen-panel/').join(location.origin+'/')))}
+</script>

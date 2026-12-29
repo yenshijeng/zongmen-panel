@@ -1,0 +1,30 @@
+[
+ {
+  "id": "zm-panel",
+  "name": "門派面板載入器",
+  "find": "[[ZM_PANEL]]",
+  "replace": "<span hidden></span><img src=\"data:,\" alt=\"\" style=\"display:none\" onerror=\"this.onerror=null;window.ZM_LOADER=1;if(!window.ZMP&&!document.getElementById('zm-ld')){var s=document.createElement('script');s.id='zm-ld';s.src='https://yenshijeng.github.io/zongmen-panel/loader/loader.js?v='+Math.floor(Date.now()/600000);s.onload=s.onerror=function(){s.remove()};document.head.appendChild(s)}\">",
+  "enabled": true
+ },
+ {
+  "id": "zm-op",
+  "name": "本局起點",
+  "find": "[[ZM_OP]]",
+  "replace": "<span class=\"zm-op\" style=\"display:none\"></span>",
+  "enabled": true
+ },
+ {
+  "id": "zm-state",
+  "name": "收起面板資料",
+  "find": "/(〔檔[\\s\\S]*?【玩家】)/g",
+  "replace": "<span class=\"zm-s\" style=\"display:none\">$1</span>",
+  "enabled": true
+ },
+ {
+  "id": "zm-rec",
+  "name": "收起 AI 的記錄",
+  "find": "/(【記】[\\s\\S]*?【文】)\\s*/g",
+  "replace": "<span class=\"zm-s\" style=\"display:none\">$1</span>",
+  "enabled": true
+ }
+]
