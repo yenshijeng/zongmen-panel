@@ -37,6 +37,7 @@ with sync_playwright() as p:
     ok(f.evaluate(G+".dis[0].mood")==1,'心情入帳');f.click('.bd[data-i="0"]');f.click('[data-a=dob]');f.select_option('[data-job=me]','b');f.select_option('[data-job="0"]','e');pas(pg,f)
     ok(f.evaluate(G+".t")==9 and '動工蓋山門' in pg.evaluate('SENT[1]'),'過旬與動工帶進裁定');print(pg.evaluate('SENT[1]'));pg.screenshot(path='/tmp/zm/desk.png')
     ok(f.locator('#blds .bd').count()==6 and f.evaluate("document.querySelector('#blds .bd.on .who')!==null"),'山門圖六座、建設的人在工地');f.click('[data-a=map]');pg.wait_for_timeout(300);pg.screenshot(path='/tmp/zm/map.png');f.click('[data-a=x]')
+    f.click('.pp.hv .avb');pg.wait_for_timeout(500);ok(f.evaluate("document.querySelector('.pt').naturalWidth")==720,'點頭像看立繪');pg.screenshot(path='/tmp/zm/pt.png');f.click('[data-a=x]')
     say(pg,f,'我問石礪路上的事');ok(f.evaluate(G+".t")==9,'聊天不過旬');ok(f.evaluate(G+".dis[0].mood")<=2,'每旬心情上限')
     # 選項、判定
     f.click('.opts button');idle(pg,f);f.click('[data-a=act]');pg.screenshot(path='/tmp/zm/act.png');ok(f.input_value('#aFoe')=='韓奎','自動帶入對手');f.click('[data-a=doact]');idle(pg,f);ok('動手，結果' in pg.evaluate('SENT[SENT.length-1]'),'判定送出')
@@ -56,7 +57,9 @@ with sync_playwright() as p:
     h=f.evaluate('ZMT.V.snaps.at(-1).h');pg.evaluate("LIST.push({r:'a',t:'剧情摘要'});rend()");pg.wait_for_timeout(3000);ok(f.evaluate('ZMT.V.snaps.at(-1).h')==h and '摘要' not in f.inner_text('#stream'),'摘要不算回覆');ok(f.locator('.opts button').count()==3,'有摘要時選項還在');pg.evaluate('LIST.pop();rend()')
     # 長對話＋清本機
     for i in range(22):
-        if f.evaluate(G+".cand"): f.click('[data-a=cy]') 
+        if f.evaluate(G+".cand"):
+                f.click('[data-a=cy]')
+                if f.is_visible('#modal'):pg.wait_for_timeout(400);pg.screenshot(path='/tmp/zm/join.png');f.click('[data-a=x]')
         pas(pg,f) if i%2 else say(pg,f,'第%d句'%i)
     x=f.evaluate(line);L=pg.evaluate('LIST');print('對話則數',len(L),'畫面則數',pg.evaluate("document.querySelectorAll('.message-item').length"));pg.close()
     c2=b.new_context();pg,f=page(c2,'c1',L);idle(pg,f);ok(f.evaluate(line)==x,'清掉本機後從對話完整接回',f.evaluate(line)+'\n'+x);pg.screenshot(path='/tmp/zm/long.png');pg.close()

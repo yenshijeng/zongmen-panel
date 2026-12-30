@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.3.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.4.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -141,12 +141,18 @@
     /* 右：門主與弟子 */
     var fj = document.activeElement && document.activeElement.getAttribute('data-job');
     $('ppl').innerHTML = person(s, 'me') + s.dis.map(function (x) { return person(s, x.id); }).join('') + '<p class="dim">雜役 ' + s.w + '／' + E.cap(s) + ' 人。每三人抵一個工，平時種糧，冬天沒有收成。</p>';
-    $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = (s.cand[0] === 'w' ? '' : face(s.cand)) + '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
+    $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = (s.cand[0] === 'w' ? '' : faceB(+s.cand)) + '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
     if (fj) { var fe = $('ppl').querySelector('[data-job="' + fj + '"]'); if (fe) fe.focus(); }
     drawStream(); saws(s);
   }
   /* 弟子頭像：img/av/編號.webp，編號同 D.P 順序。讀不到就藏起來，名字仍在 */
-  function face(id) { return '<img class="av" src="img/av/' + id + '.webp" alt="" onerror="this.remove()">'; }
+  function face(id) { return '<img class="av" src="img/av/' + id + '.webp?v=' + VER + '" alt="" onerror="this.remove()">'; }
+  function faceB(id) { return '<button class="avb" data-a="pt" data-i="' + id + '" aria-label="看' + D.P[id].n + '的立繪">' + face(id) + '</button>'; }
+  /* 整張立繪：img/pt/編號.webp */
+  function mPt(id, head) {
+    var P = D.P[id], s = S(), x = s && E.who(s, id);
+    modal('<img class="pt" src="img/pt/' + id + '.webp?v=' + VER + '" alt="' + P.n + '"><div class="ptx">' + (head ? '<p class="gd">' + esc(head) + '</p>' : '') + '<h3>' + P.n + '<small>' + E.realm(x ? x.lv : P.lv) + '</small></h3><p>' + esc([P.sex, P.age + ' 歲', P.from, '用' + P.wp].join('，')) + '</p><p>' + esc(P.way) + '</p></div>'); $('modal').className = 'ptm';
+  }
   /* 山門圖：底圖＋建築牌＋這旬在場的人。小圖用名字最後一字，放大才寫全名 */
   function mapHtml(s) {
     var at = D.B.map(function () { return []; }), out = [];
@@ -175,12 +181,12 @@
     if (!me) st.push('<em class="' + (md <= -3 ? 'r' : '') + '">' + (md <= -4 ? '想離開' : md <= -2 ? '心裡有怨' : md < 2 ? '平常' : md < 4 ? '信服' : '死心塌地') + '</em>');
     if (x.xp >= 100) st.push('<em class="t">差一個契機</em>');
     var js = Object.keys(D.JOB).filter(function (j) { return D.JOB[j].who.indexOf(me ? 'm' : 'd') >= 0; });
-    return '<article class="pp' + (me ? '' : ' hv') + '">' + (me ? '' : face(id)) + '<header><b>' + esc(me ? s.u.name : P.n) + '</b>' + (me ? '<i>門主</i>' : '') + '<span>' + E.realm(x.lv) + '</span></header><p>' + esc([P.sex, P.age + ' 歲', P.from, P.way, '用' + P.wp].filter(Boolean).join('，')) + '</p><div class="xp"><i style="width:' + Math.min(100, x.xp | 0) + '%"></i></div><div class="st">' + st.join('') + '</div>' +
+    return '<article class="pp' + (me ? '' : ' hv') + '">' + (me ? '' : faceB(id)) + '<header><b>' + esc(me ? s.u.name : P.n) + '</b>' + (me ? '<i>門主</i>' : '') + '<span>' + E.realm(x.lv) + '</span></header><p>' + esc([P.sex, P.age + ' 歲', P.from, P.way, '用' + P.wp].filter(Boolean).join('，')) + '</p><div class="xp"><i style="width:' + Math.min(100, x.xp | 0) + '%"></i></div><div class="st">' + st.join('') + '</div>' +
       '<label>這旬<select data-job="' + id + '"' + (x.back ? ' disabled' : '') + '>' + js.map(function (j) { var e = E.canJob(s, id, j); return '<option value="' + j + '"' + (x.job === j ? ' selected' : '') + (e && x.job !== j ? ' disabled' : '') + '>' + D.JOB[j].n + (e && x.job !== j ? '（' + e + '）' : '') + '</option>'; }).join('') + '</select></label><small>' + D.JOB[x.job].tip + '</small></article>';
   }
   function saws(s) { var v = $('sawWho').value, a = s.dis.map(function (x) { return D.P[x.id].n; }).concat(last ? last.at : []).filter(function (n, i, z) { return z.indexOf(n) === i && n !== s.u.name && s.know.indexOf(L.clean(n, 6)) < 0; }); $('sawWho').innerHTML = '<option value="">沒有人看見珠子</option>' + a.map(function (n) { return '<option value="' + esc(L.clean(n, 6)) + '">' + esc(n) + '看見珠子</option>'; }).join(''); $('sawWho').value = a.map(function (n) { return L.clean(n, 6); }).indexOf(v) >= 0 ? v : ''; }
   var sig = '';
-  function para(t) { return t.split(/\n+/).map(function (l) { l = l.trim(); if (!l) return ''; var m = l.match(/^([^：:「」\s]{1,10})[：:]\s*([「『][\s\S]*)$/); var k = m ? D.P.map(function (p) { return p.n; }).indexOf(L.clean(m[1], 10)) : -1; return m ? '<p class="say">' + (k >= 0 ? face(k) : '') + '<b>' + esc(m[1]) + '</b>' + esc(m[2]) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
+  function para(t) { return t.split(/\n+/).map(function (l) { l = l.trim(); if (!l) return ''; var m = l.match(/^([^：:「」\s]{1,10})[：:]\s*([「『][\s\S]*)$/); var k = m ? D.P.map(function (p) { return p.n; }).indexOf(L.clean(m[1], 10)) : -1; return m ? '<p class="say">' + (k >= 0 ? faceB(k) : '') + '<b>' + esc(m[1]) + '</b>' + esc(m[2]) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
   function drawStream() {
     var li = msgs.length - 1, p = top(); while (li > 0 && SUM.test(msgs[li].t)) li--;   /* 摘要排在最後時，選項仍要出現 */
     var h = msgs.map(function (m, i) {
@@ -244,12 +250,12 @@
   document.addEventListener('click', function (e) {
     var f = e.target.closest('[data-f]'); if (f) { var k = f.getAttribute('data-f'), v = f.getAttribute('data-v'); if (k === 'dis') { var i = F.dis.indexOf(+v); if (i >= 0) F.dis.splice(i, 1); else { if (F.dis.length > 1) F.dis.shift(); F.dis.push(+v); } } else F[k] = k === 'sex' ? v : +v; paintF(); return; }
     var b = e.target.closest('[data-a]'); if (!b) { if (e.target === $('modal')) closeM(); return; } var a = b.getAttribute('data-a'), n = +b.getAttribute('data-i');
-    if (a === 'min') post({ t: 'min' }); else if (a === 'x') closeM(); else if (a === 'found') found(); else if (a === 'menu') mMenu(); else if (a === 'log') mLog(); else if (a === 'bd') mBuild(n); else if (a === 'map') mMap(); else if (a === 'visit') { closeM(); setTab('right'); $('right').scrollTop = 0; } else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
+    if (a === 'min') post({ t: 'min' }); else if (a === 'x') closeM(); else if (a === 'found') found(); else if (a === 'menu') mMenu(); else if (a === 'log') mLog(); else if (a === 'bd') mBuild(n); else if (a === 'map') mMap(); else if (a === 'pt') mPt(n); else if (a === 'visit') { closeM(); setTab('right'); $('right').scrollTop = 0; } else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
     else if (a === 'send') talk($('input').value); else if (a === 'opt') talk(b.getAttribute('data-s'));
     else if (a === 'dob') { var er = E.build(V.s, n); free(er, er ? '' : '門主決定動工蓋' + D.B[n].n + '，銀兩已付。', er ? '' : '動工蓋' + D.B[n].n); if (!er) { closeM(); toast('已動工，記得派人「建設」'); } }
     else if (a === 'stopb') { var bn = D.B[V.s.pj].n; free(E.cancelBuild(V.s), bn + '停工了。', bn + '停工'); closeM(); }
     else if (a === 'buy') { free(E.buyFood(V.s, n), '', '買糧，花 ' + n + ' 兩'); mFood(); }
-    else if (a === 'cy' || a === 'cn') { var s0 = E.takeCand(V.s, a === 'cy'); free('', s0, s0.replace(/。$/, '')); }
+    else if (a === 'cy' || a === 'cn') { var c0 = V.s.cand, s0 = E.takeCand(V.s, a === 'cy'); free('', s0, s0.replace(/。$/, '')); if (a === 'cy' && c0 && c0[0] !== 'w' && E.who(V.s, +c0)) mPt(+c0, '入門'); }
     else if (a === 'stuck') pend(); else if (a === 'undo') { closeM(); undo(); toast('已撤回'); } else if (a === 'resend') { closeM(); if (busy) return toast('AI 還在回覆，請稍候'); var p = top(); p.at = Date.now(); post({ t: 'fill', n: V.n, text: p.raw || build(V.n, p.sent, p.say, p.text) }); draw(); }
     else if (a === 'keep') { V.asked = 1; V.cont = 1; V.snaps = []; V.aid = rid(3); save(); closeM(); draw(); }
     else if (a === 'reread') { if (!scanLine(msgs)) return toast('畫面上的訊息沒有帶進度，請先回聊天往上翻'); ST.set('old:' + role + ':' + conv, V); V = null; ST.del(key()); closeM(); sync({ msgs: msgs, op: false, total: msgs.length }); }
