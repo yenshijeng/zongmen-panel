@@ -2,7 +2,7 @@
 globalThis.window = globalThis; ['data', 'kx', 's2t', 'engine', 'line'].forEach(f => require('../js/' + f + '.js'));
 const D = ZMD, E = ZME, S0 = who => { const S = E.found({ name: '門主', sex: '男', age: 25, way: 0, place: 1, wp: '', sect: '', aim: '', dis: [0, 1] }, 1); S.t = 26; S.g = 200; S.f = 80; S.w = 3; S.b = [1, 1, 0, 0, 0, 1]; S.pj = 3; S.pw = 4; S.dis = [...new Set([who == null ? 0 : who, 10])].map(id => ({ id, lv: D.P[id].lv, xp: 0, mood: 0, job: 'x', back: 0, inj: 0, mv: 0 })); return S; };
 const N = a => a.map(i => D.P[i].n).join('、'), T = { 門內: '門內的事', 鄉里: '山下鄉里', 江湖: '江湖來人', 弟子: '弟子的私事', 珠子: '珠子' };
-let o = `# 神兵隕世錄・門派面板｜口信 ${D.KX.length} 件（面板 v0.5.0 實際使用的內容）
+let o = `# 神兵隕世錄・門派面板｜口信 ${D.KX.length} 件（面板 v0.5.1 實際使用的內容）
 
 - 平均不到兩旬來一件，每局每件最多一次，一年大約二十件。
 - 選了誰的意見，那位弟子心情 +1，另一位 −1；選第三條路兩人都不變。當事人另有寫明的照條目。
