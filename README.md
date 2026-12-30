@@ -8,8 +8,9 @@ LunaTalk《神兵隕世錄・開宗立派的我，身上帶著第八顆珠子 V2
 - `img/av/編號.webp` 弟子頭像，編號同 `D.P` 順序
 - `img/pt/編號.webp` 弟子整張立繪（720 寬），頭像由它裁切
 - `js/app.js` 畫面與對話對齊；`js/store.js` 本機存檔（IndexedDB）
+- `js/cloud.js` 雲端存檔（什麼時候傳、兩台不同怎麼選）；`js/lt-cloud.js` 是各面板共用模組，正本在 sim-panel
 - `loader/loader.js` 跑在聊天頁；`loader/rules.json` 版面規則（`node tools/build-rules.js` 產生）
 - 開場白要放 `[[ZM_OP]]`，版面規則常駐觸發字 `[[ZM_PANEL]]`
 
-測試：`node test/engine.test.js`（加參數 `sim` 看平衡、`tip` 看口信按鈕說明），`python3 test/ui.py`（模擬聊天頁）。
+測試：`node test/engine.test.js`（加參數 `sim` 看平衡、`tip` 看口信按鈕說明），`python3 test/ui.py`（模擬聊天頁）、`python3 test/cloud.py`（假雲端、兩台裝置）。
 改版時 index.html 裡的 `?v=` 要一起改。

@@ -1,4 +1,4 @@
-/* 神兵隕世錄・門派面板 載入器 v0.1.4：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
+/* 神兵隕世錄・門派面板 載入器 v0.2.0：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
    數值、回溯、重建全部由面板依〔檔〕行判斷。協定記號 zm:1 */
 (function () {
   if (window.ZMP) return;
@@ -6,6 +6,9 @@
   var roleNow = function () { return new URL(location.href).searchParams.get('roleId') || ''; };
   var ROLE = roleNow(), L0 = window.luna, root, frame, fail, timer, ready = false, gone = false, armed = null, failT = 0, open = true;
   try { open = localStorage.getItem(UIK) !== 'min'; } catch (e) {}
+  /* 雲端同步碼（一位玩家一組，各面板共用）：自己的沒有就看別張卡存的。只交給面板，不能寫進聊天 */
+  var CLK = ['zm.cloud.code', 'sim.cloud.code', 'xx.cloud.code', 'sz.cloud.code', 'isk.cloud.code', 'xmas.cloud.code', 'fp.cloud.code', 'wg.cloud.code'];
+  function cloud() { try { for (var i = 0; i < CLK.length; i++) { var c = localStorage.getItem(CLK[i]); if (c) return c; } } catch (e) {} return ''; }
   function seen(e) { return e.getClientRects().length > 0; }
   function post(m) { try { frame.contentWindow.postMessage(Object.assign({ zm: 1 }, m), ORI); } catch (e) {} }
 
@@ -104,6 +107,8 @@
     else if (d.t === 'arm') armed = d.text ? { n: d.n, text: String(d.text) } : null;
     else if (d.t === 'fill') { var r = fill(String(d.text || '')); post({ t: 'filled', n: d.n, err: r }); }
     else if (d.t === 'min') setOpen(false);
+    else if (d.t === 'reload') location.reload();
+    else if (d.t === 'cloud') { try { if (d.code) localStorage.setItem(CLK[0], String(d.code)); else localStorage.removeItem(CLK[0]); } catch (x) {} last = ''; }
   }
 
   /* ---------- 每秒 ---------- */
@@ -119,7 +124,7 @@
     if (b !== wasBusy) { wasBusy = b; post({ t: 'busy', on: b }); }
     if (b) { prev = ''; return; }
     var m = all(); if (m.raw.length && !atEnd(m.raw[m.raw.length - 1])) { prev = ''; return; }
-    var s = { t: 'state', role: ROLE, conv: convId(), op: m.op, total: m.raw.length, msgs: m.a.slice(-40).map(function (e) { return { r: isUser(e) ? 'u' : 'a', t: text(e) }; }) }, k = JSON.stringify(s);
+    var s = { t: 'state', role: ROLE, conv: convId(), cloud: cloud(), op: m.op, total: m.raw.length, msgs: m.a.slice(-40).map(function (e) { return { r: isUser(e) ? 'u' : 'a', t: text(e) }; }) }, k = JSON.stringify(s);
     if (k !== prev) { prev = k; same = 0; return; }
     if (++same < 1 || k === last) return;
     last = k; post(s);
@@ -146,7 +151,7 @@
   frame = root.querySelector('iframe'); fail = root.querySelector('.zm-fail');
   root.addEventListener('click', function (e) { var a = e.target.getAttribute('data-a'); if (a === 'back') setOpen(false); else if (a === 'retry') { load(); setOpen(true); } else if (e.target.classList.contains('zm-fab')) setOpen(true); });
   document.body.appendChild(root); window.addEventListener('message', onMsg);
-  window.ZMP = { ver: '0.1.4', dispose: dispose }; load(); setOpen(open);
+  window.ZMP = { ver: '0.2.0', dispose: dispose }; load(); setOpen(open);
   function hook(t) {
     try {
       if (gone || !armed || typeof t !== 'string' || !t.trim() || t.indexOf('〔檔') >= 0 || /^\s*[（(]場外/.test(t) || roleNow() !== ROLE) return t;
