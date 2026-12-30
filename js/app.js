@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.5.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.5.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -24,7 +24,7 @@
     var again = !!p.h; if (again && p.dirty) toast('這則回覆換過了。之後在面板排的事已退回，請再看一次');
     var keep = p.h ? null : p.dirty ? V.s : null;               /* 回覆到之前玩家就先排了事：保留，直接疊上去 */
     V.s = keep || cp(p.sent); if (again) V.notes = [];
-    var out = E.applyRec(V.s, r.x); p.h = h; p.dirty = !!keep; V.log = V.log.filter(function (g) { return !(g.n === V.n && g.k === 'r'); });
+    var out = E.applyRec(V.s, r.x); p.h = h; p.dirty = !!keep; V.log = V.log.filter(function (g) { return !(g.n === V.n && (g.k === 'r' || g.k === 'f' && !keep)); });
     out.forEach(function (s) { V.log.push({ n: V.n, t: V.s.t, k: 'r', s: s }); });
     if (r.x.saw.length && out.some(function (s) { return s.indexOf('珠子') > 0; })) toast(out.filter(function (s) { return s.indexOf('珠子') > 0; }).join('、'));
   }
@@ -48,7 +48,7 @@
       if (!p.seen && x.n >= V.n - 1) { draw(); return; }      /* 上一則剛送出 */
       ST.set('old:' + role + ':' + conv, V);
       var i = V.snaps.length - 1; while (i >= 0 && V.snaps[i].n !== x.n) i--;
-      var log = V.log.filter(function (g) { return g.n <= x.n; });
+      var log = V.log.filter(function (g) { return g.n <= x.n && !(g.n === x.n && g.k === 'f'); });
       if (i >= 0) { V.snaps = V.snaps.slice(0, i + 1); V.n = x.n; V.s = cp(V.snaps[i].sent); V.snaps[i].h = ''; V.snaps[i].dirty = false; V.notes = []; V.log = log; } else adopt(x, log);
       msg = '對話往回走了，門派已退回 ' + E.date(V.s.t);
     }
@@ -242,7 +242,7 @@
   /* ---------- 視窗 ---------- */
   function modal(h) { $('modal').className = ''; $('mBody').innerHTML = h; $('modal').hidden = false; }
   function closeM() { $('modal').hidden = true; }
-  function free(e, note, log) { if (e) return toast(e); var p = top(); if (p) p.dirty = true; if (note) V.notes.push(note); if (log) V.log.push({ n: V.n, t: V.s.t, k: 'p', s: log }); save(); draw(); }
+  function free(e, note, log) { if (e) return toast(e); var p = top(); if (p) p.dirty = true; if (note) V.notes.push(note); if (log) V.log.push({ n: V.n, t: V.s.t, k: 'f', s: log }); save(); draw(); }
   function mBuild(i) {
     var s = S(), b = D.B[i], lv = s.b[i], on = s.pj === i;
     modal('<h3>' + b.n + (lv ? '・' + (lv === 1 ? '一級' : '二級') : '') + '</h3><p>' + b.fx + '</p>' + (on ? '<p>還要 ' + s.pw + ' 工。派人「建設」一人一工，雜役每三人一工。</p><div class="row"><button data-a="stopb">停工，拿回一半銀兩</button></div>' : lv < 2 ? '<p>' + (lv ? '升二級' : '動工') + '要 ' + b.cost[lv] + ' 兩、' + b.work[lv] + ' 工。</p><div class="row"><button class="gold" data-a="dob" data-i="' + i + '">動工</button></div>' : '<p class="dim">第一版最高二級。</p>'));

@@ -43,6 +43,7 @@ for (let k = 0; k < 600; k++) {
     ok(S.g === B.g + v(fx.g) && S.f === B.f + v(fx.f) && S.fame === B.fame + v(fx.fame), '數字不符 ' + e.n + o.t); ok(!S.k.on && r.say.indexOf('undefined') < 0, '裁定 ' + r.say);
     for (const id in fx.md || {}) if (id !== 'a') { const x = E.who(S, +id), y = E.who(B, +id); if (x && y) ok(x.mood === Math.max(-5, Math.min(5, y.mood + fx.md[id])), '心情 ' + e.n + id); }
     for (let t = 0; t < 20; t++) { const g = S.g, q = E.pass(S); ok(S.g === g + q.sum.gi - q.sum.go, '延後帳不平 ' + e.n); const l = L.enc('q', 1, S); ok(L.enc('q', 1, L.dec(l).S) === l, '延後往返 ' + e.n); } ok(!S.k.q.some(x => x[0] !== 'g' && D.KX[e.i].opt[i].fx && x[2] === e.who), '延後未清 ' + e.n); } });
+  { const S = E.found(U(), 5); E.K(S).on = { i: 4, a: 0, b: 1 }; E.answer(S, 0); E.applyRec(S, { mood: [['石礪', 1], ['阿綾', -1]] }); ok(S.dis[0].mood === 1 && S.dis[1].mood === -1, '口信心情不重複算'); const r = L.reply('【記】地點=甲｜在場=無\n【選】问话｜走｜看\n【文】\n门主，这份情，村里记下了。'); ok(r.body === '門主，這份情，村里記下了。' && r.opts[0] === '問話', '簡體正文轉繁 ' + r.body); }
   let want = 0; D.KX.forEach(e => e.opt.forEach(o => want += o.roll ? 2 : 1)); console.log('口信結果種類', seen.size, '／', want); ok(seen.size >= want - 1, '有結果沒走到'); if (process.argv[2] === 'tip') console.log([...txt].join('\n'));
   /* 舊版 0.4.0 的狀態行（沒有口信欄）要讀得進來 */
   const old = require('./old_line.json'); old.forEach(l => { const y = L.dec(l); ok(y && y.S.k.on === null && y.S.dis.length, '舊狀態行'); E.pass(y.S); ok(L.dec(L.enc('q', 1, y.S)), '舊局過旬'); }); }

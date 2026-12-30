@@ -142,7 +142,7 @@
   }
   /* 答覆。i 是選項，pickId 是借出去的人。auto＝過旬沒答 */
   E.answer = function (S, i, pickId, auto) {
-    var k = K(S), on = k.on, e = D.KX[on.i], o, r, res, who = -1, say, d0;
+    var k = K(S), on = k.on, e = D.KX[on.i], o, r, res, who = -1, say, d0, md0 = {}; S.dis.forEach(function (x) { md0[x.id] = x.mood; });
     if (typeof i === 'object') { r = apply(S, i, 'me'); say = r.say; d0 = r.d; o = null; }
     else {
       o = e.opt[i];
@@ -160,6 +160,8 @@
         if (!e.night) { if (!auto && up >= 0 && own.indexOf(up) < 0 && E.who(S, up)) { moodBy(S, up, 1); d0.push(D.P[up].n + '心情 +1'); } if (dn >= 0 && own.indexOf(dn) < 0 && E.who(S, dn)) { moodBy(S, dn, -1); d0.push(D.P[dn].n + '心情 −1'); } }
       }
     }
+    /* 面板已經算過心情的人，這旬 AI 不能再記一次 */
+    S.dis.forEach(function (x) { if (md0[x.id] != null && md0[x.id] !== x.mood) x.mv = 1; });
     k.on = null; var head = '「' + e.n + '」這件事，' + (auto ? '門主一直沒有答覆' + (o ? '，最後成了「' + o.t + '」' : '') : '門主決定：' + o.t) + '。';
     return { say: head + say + (d0.length ? '帳面：' + d0.join('、') + '，都已算好。' : ''), log: '口信「' + e.n + '」：' + (auto ? '沒有答覆' : o.t) + (o && o.roll ? (res ? '，成' : '，未成') : '') + (d0.length ? '（' + d0.join('、') + '）' : ''), ok: res };
   };
@@ -175,7 +177,7 @@
   E.kxBy = function (S) { var on = K(S).on, e = D.KX[on.i]; return e.night ? D.P[on.a].n : e.by; };
   function kxArrive(S) {
     var on = K(S).on, e = D.KX[on.i], v = []; if (on.a !== -2 && e.la) v.push(E.kxSp(on.a) + '說：「' + e.la + '」'); if (on.b !== -2 && e.lb) v.push(E.kxSp(on.b) + '說：「' + e.lb + '」'); if (e.own && on.a !== e.who && on.b !== e.who) v.push(D.P[e.who].n + '自己說：「' + e.own + '」');
-    return '這旬最後來了一件要門主拿主意的事：' + (e.night ? '守夜的' : '') + E.kxBy(S) + '說：「' + e.x + '」' + v.join('') + '門主還沒有答覆，演到他們說完為止，不要替門主決定，也不要演出結果。';
+    return '這旬最後來了一件要門主拿主意的事：' + (e.night ? '守夜的' : '') + E.kxBy(S) + '說：「' + e.x + '」' + v.join('') + '門主還沒有答覆，演到他們說完為止，不要替門主決定，也不要演出結果；他們只是各說各的，心情還沒變。';
   }
   /* 延後效果，每旬走一格 */
   function tickQ(S, big, say) {

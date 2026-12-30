@@ -55,7 +55,7 @@
   L.ruling = function (t) { var m = String(t || '').match(/【裁定】([\s\S]*?)【目前】/); return m ? m[1].trim() : ''; };
   /* ---------- 讀 AI 回覆：逐項收，壞一項丟一項 ---------- */
   L.reply = function (t) {
-    t = String(t || '').replace(/\r/g, '').replace(/【记】/g, '【記】').replace(/【选】/g, '【選】'); var r = { place: '', at: [], mood: [], saw: [], opts: [], body: '', ok: false }, i = t.indexOf('【文】'), head;
+    t = T(String(t || '').replace(/\r/g, '')).replace(/【记】/g, '【記】').replace(/【选】/g, '【選】'); var r = { place: '', at: [], mood: [], saw: [], opts: [], body: '', ok: false }, i = t.indexOf('【文】'), head;
     if (i >= 0) { head = t.slice(0, i); r.body = t.slice(i + 3).trim(); }
     else { var k = t.lastIndexOf('【選】'), z = k >= 0 ? t.indexOf('\n', k) : -1; if (k < 0) { k = t.lastIndexOf('【記】'); z = k >= 0 ? t.indexOf('\n', k) : -1; } head = k >= 0 ? (z < 0 ? t : t.slice(0, z)) : ''; r.body = (k >= 0 ? (z < 0 ? '' : t.slice(z)) : t).trim(); }
     head.split(/(?=【[記選]】)/).forEach(function (s) {
