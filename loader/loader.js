@@ -1,4 +1,4 @@
-/* 神兵隕世錄・門派面板 載入器 v0.2.0：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
+/* 神兵隕世錄・門派面板 載入器 v0.2.1：跑在聊天頁。只做四件事：開面板、把畫面上的訊息交給面板、代送訊息、玩家用原生輸入框時附上狀態。
    數值、回溯、重建全部由面板依〔檔〕行判斷。協定記號 zm:1 */
 (function () {
   if (window.ZMP) return;
@@ -78,14 +78,19 @@
   }
 
   /* ---------- 代送 ---------- */
-  function fill(t) {
+  /* cv：這則訊息屬於哪個對話。畫面已經換成別的對話就不送，免得把這一局寫進另一局 */
+  function fill(t, cv) {
+    if (cv !== undefined && cv !== convId()) return '對話已經換了，這則沒有送出';
     var ta = [].slice.call(document.querySelectorAll('textarea.uni-textarea-textarea')).filter(seen)[0];
     if (!ta) return '找不到聊天輸入框，請回聊天看看';
     if (ta.value.trim() && ta.value !== t) return '聊天輸入框裡還有草稿，請先送出或清掉';
     if (busy()) return 'AI 還在回覆，請稍候';
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, t);
     ta.dispatchEvent(new Event('input', { bubbles: true }));
-    var left = function () { return ta.isConnected && ta.value === t; }, click = function () { var b = document.querySelector('[data-lt="send"]'); if (b) b.click(); };
+    var left = function () { return ta.isConnected && ta.value === t; }, click = function () {
+      if (cv !== undefined && cv && cv !== convId()) { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ''); ta.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      var b = document.querySelector('[data-lt="send"]'); if (b) b.click();
+    };
     setTimeout(click, 150);
     setTimeout(function () { if (left()) click(); }, 1350);
     setTimeout(function () { if (left()) post({ t: 'unsent' }); }, 2600);
@@ -104,15 +109,15 @@
   function onMsg(e) {
     var d = e.data; if (!d || d.zm !== 1 || e.source !== frame.contentWindow || e.origin !== ORI) return;
     if (d.t === 'hello') { ready = true; last = ''; clearTimeout(failT); fail.style.display = 'none'; }
-    else if (d.t === 'arm') armed = d.text ? { n: d.n, text: String(d.text) } : null;
-    else if (d.t === 'fill') { var r = fill(String(d.text || '')); post({ t: 'filled', n: d.n, err: r }); }
+    else if (d.t === 'arm') armed = d.text ? { n: d.n, text: String(d.text), cv: d.conv === undefined ? cvNow : d.conv } : null;
+    else if (d.t === 'fill') { var r = fill(String(d.text || ''), d.conv); post({ t: 'filled', n: d.n, err: r }); }
     else if (d.t === 'min') setOpen(false);
     else if (d.t === 'reload') location.reload();
     else if (d.t === 'cloud') { try { if (d.code) localStorage.setItem(CLK[0], String(d.code)); else localStorage.removeItem(CLK[0]); } catch (x) {} last = ''; }
   }
 
   /* ---------- 每秒 ---------- */
-  var last = '', prev = '', same = 0, wasBusy = null, idle = 0, auto = '';
+  var last = '', cvNow = '', prev = '', same = 0, wasBusy = null, idle = 0, auto = '';
   function tick() {
     var r = roleNow();
     if (r && ROLE && r !== ROLE) { dispose(); rearm(); return; }
@@ -127,7 +132,7 @@
     var s = { t: 'state', role: ROLE, conv: convId(), cloud: cloud(), op: m.op, total: m.raw.length, msgs: m.a.slice(-40).map(function (e) { return { r: isUser(e) ? 'u' : 'a', t: text(e) }; }) }, k = JSON.stringify(s);
     if (k !== prev) { prev = k; same = 0; return; }
     if (++same < 1 || k === last) return;
-    last = k; post(s);
+    last = k; cvNow = s.conv; post(s);
     if (s.op && !s.msgs.length && s.conv !== auto) { if (!open) setOpen(true); auto = s.conv; }   /* 開了新對話：自動打開立派畫面 */
   }
   function dispose() {
@@ -151,11 +156,12 @@
   frame = root.querySelector('iframe'); fail = root.querySelector('.zm-fail');
   root.addEventListener('click', function (e) { var a = e.target.getAttribute('data-a'); if (a === 'back') setOpen(false); else if (a === 'retry') { load(); setOpen(true); } else if (e.target.classList.contains('zm-fab')) setOpen(true); });
   document.body.appendChild(root); window.addEventListener('message', onMsg);
-  window.ZMP = { ver: '0.2.0', dispose: dispose }; load(); setOpen(open);
+  window.ZMP = { ver: '0.2.1', dispose: dispose }; load(); setOpen(open);
   function hook(t) {
     try {
       if (gone || !armed || typeof t !== 'string' || !t.trim() || t.indexOf('〔檔') >= 0 || /^\s*[（(]場外/.test(t) || roleNow() !== ROLE) return t;
-      var a = armed; armed = null; post({ t: 'consumed', n: a.n, text: t }); return a.text + t;   /* 前綴以【玩家】結尾，玩家的話放最後 */
+      var a = armed; armed = null; if (a.cv !== convId()) return t;   /* 備好的是別的對話的狀態：不附 */
+      post({ t: 'consumed', n: a.n, text: t, conv: a.cv }); return a.text + t;   /* 前綴以【玩家】結尾，玩家的話放最後 */
     } catch (e) { return t; }
   }
   if (L0 && typeof L0.beforeSend === 'function') { L0.beforeSend(hook); [1500, 4000].forEach(function (ms) { setTimeout(function () { try { if (!gone && window.luna === L0) L0.beforeSend(hook); } catch (e) {} }, ms); }); }

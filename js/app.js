@@ -2,9 +2,9 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.6.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.6.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
-  var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, line = null, CL = null, atSig = '', demo = !EMB, waitDraft = '';
+  var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, line = null, CL = null, atSig = '', held = null, holdT = 0, clr = false, late = false, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   function post(m) { if (EMB) parent.postMessage(Object.assign({ zm: 1 }, m), HOST); }
   var tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(function () { $('toast').hidden = true; }, 4200); }
@@ -33,7 +33,9 @@
   function sync(st) {
     msgs = st.msgs; lost = false;
     var x = line = scanLine(msgs), p = top(), msg = '';
+    if (x && clr) closeM();                                   /* 訊息晚到：先前問的「只剩開場白」不算數 */
     if (!x) {
+      if (!V) arm();                                          /* 這個對話還沒有門派：請載入器丟掉上一個對話備好的狀態 */
       var said = msgs.some(function (m) { return m.r === 'u'; });
       if (V && p && !p.seen) { draw(); return; }              /* 剛送出，還沒出現在畫面上 */
       if (!said && V && V.n && (st.op || st.total <= 2)) { draw(); if (!V.asked) askCleared(); return; }
@@ -55,16 +57,37 @@
     }
     applyReply(r); last = r && r.x || null; save(); draw(); if (msg) toast(msg);
   }
-  function onState(st) {
-    var id = st.role + '|' + st.conv;
-    if (where === id) return sync(st);
+  /* ---------- 換對話的空檔 ----------
+     聊天畫面和對話編號不會同時換。讀到的訊息可能屬於別的對話時先等，不寫存檔、不讓送出；等不到變化才照畫面處理 */
+  function owner(aid, cv) {   /* 這台有沒有別的對話存著這一局 */
+    return ST.keys('s:' + role + ':').then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== 's:' + role + ':' + cv; }).map(function (k) { return ST.get(k); })); }).then(function (a) { return a.some(function (v) { return v && v.aid === aid; }); });
+  }
+  function doubt(st, v) {   /* 要先等幾毫秒，0＝不用等 */
+    var x = scanLine(st.msgs), p = v && v.snaps[v.snaps.length - 1];
+    if (!x) return Promise.resolve(v && v.n && !v.asked && !(p && !p.seen) && !st.msgs.some(function (m) { return m.r === 'u'; }) ? 5000 : 0);
+    if (v && x.aid === v.aid) return Promise.resolve(0);
+    return owner(x.aid, st.conv).then(function (o) { return o ? 15000 : v ? 5000 : 0; });
+  }
+  function wait(st, ms) { held = st; arm(); draw1(); holdT = setTimeout(function () { chain = chain.then(function () { if (held === st) { held = null; return step(st, true); } }); }, ms); }
+  function onState(st) { clearTimeout(holdT); held = null; return step(st, false); }
+  function step(st, force) {
+    var id = st.role + '|' + st.conv, x0;
+    if (!st.conv && conv && st.role === role) {              /* 編號暫時讀不到：同一局就照舊，不是就等 */
+      x0 = scanLine(st.msgs); if (V && x0 && x0.aid === V.aid) return sync(st);
+      if (!force) return wait(st, 5000);
+    }
+    if (where === id) return (force ? Promise.resolve(0) : doubt(st, V)).then(function (ms) { if (ms) return wait(st, ms); sync(st); if (late) { late = false; CL.open(st.cloud); } });
     /* 剛立派或剛接續時，平台才給出對話編號：沿用手上的，不要重讀 */
-    if (where && where.split('|')[0] === st.role && !conv && V && st.conv) { conv = st.conv; where = id; sync(st); CL.open(st.cloud); return; }
-    CL.leave(); atSig = ''; line = null; role = st.role; conv = st.conv; V = null; last = null; msgs = [];
-    return (conv ? ST.get(key()) : Promise.resolve(null)).then(function (v) { where = id; if (v && v.v === 1 && v.role === role && v.s) V = v; closeM(); sync(st); CL.open(st.cloud); });
+    if (where && where.split('|')[0] === st.role && !conv && V && st.conv) return ST.get('s:' + role + ':' + st.conv).then(function (v) {
+      if (v && v.v === 1 && v.role === role && v.s) V = v; conv = st.conv; where = id; sync(st); CL.open(st.cloud);   /* 這個對話原本就有存檔：用它，不拿手上的蓋過去 */
+    });
+    CL.leave(); late = false; atSig = ''; line = null; role = st.role; conv = st.conv; V = null; last = null; msgs = []; arm();
+    return (conv ? ST.get(key()) : Promise.resolve(null)).then(function (v) { where = id; if (v && v.v === 1 && v.role === role && v.s) V = v; closeM();
+      return (force ? Promise.resolve(0) : doubt(st, V)).then(function (ms) { if (ms) { draw(); late = true; wait(st, ms); } else { sync(st); CL.open(st.cloud); } });
+    });
   }
   function askCleared() {
-    modal('<h3>對話只剩開場白</h3><p>這台存著「' + esc(S().u.sect) + '」' + E.date(S().t) + ' 的進度。要重新立派，還是帶著進度繼續？</p><div class="row"><button class="gold" data-a="keep">帶著進度繼續</button><button data-a="refound">重新立派</button></div>');
+    modal('<h3>對話只剩開場白</h3><p>這台存著「' + esc(S().u.sect) + '」' + E.date(S().t) + ' 的進度。要重新立派，還是帶著進度繼續？</p><div class="row"><button class="gold" data-a="keep">帶著進度繼續</button><button data-a="refound">重新立派</button></div>'); clr = true;
   }
 
   /* ================= 送出 ================= */
@@ -84,6 +107,7 @@
   }
   function undo() { var p = top(); if (!p) return; if (!p.before) { ST.del(key()); V = null; draw(); return; } V.s = p.before; V.notes = p.bn || []; V.cont = p.cont; V.snaps.pop(); V.n--; V.log = V.log.slice(0, p.ln); save(); draw(); }
   function ready() {
+    if (held) { toast('對話還在切換，請稍候'); return false; }
     if (busy) { toast('AI 還在回覆，請稍候'); return false; }
     var p = top(); if (p && !p.seen && Date.now() - p.at < 9000) { toast('上一則還在送出，請稍候'); return false; }
     if (p && !p.seen) { pend(); return false; } return true;
@@ -92,7 +116,7 @@
   function go(before, say, text, logs, all) {
     commit(before, say, text, logs); var m = build(V.n, V.s, say, text, all); top().raw = m; save(); draw();
     if (demo) { top().seen = true; msgs.push({ r: 'u', t: m }); draw(); return; }
-    post({ t: 'fill', n: V.n, text: m });
+    post({ t: 'fill', n: V.n, text: m, conv: conv });
   }
   function talk(text) {
     text = String(text || '').trim(); if (!text) return toast('先寫下你要做什麼'); if (!ready()) return;
@@ -106,7 +130,7 @@
     closeM(); go(b, pre + r.say, '我照這旬的安排過完十天。', r.log.concat('銀兩 ' + sg(r.sum.dg) + '、糧食 ' + sg(r.sum.df)), true); setTab('mid');
   }
   var sg = function (n) { return (n >= 0 ? '+' : '') + n; };
-  function arm() { if (V && EMB) { var m = build(V.n + 1, V.s, notes() + CHAT, ''); post({ t: 'arm', n: V.n + 1, text: m }); } else post({ t: 'arm' }); }
+  function arm() { if (V && EMB && !held) { var m = build(V.n + 1, V.s, notes() + CHAT, ''); post({ t: 'arm', n: V.n + 1, text: m, conv: conv }); } else post({ t: 'arm' }); }
   function pend() {
     modal('<h3>上一則訊息沒有送到</h3><p>畫面上找不到你剛才送出的訊息。門派的數字已經先算好，選一個處理方式。</p><p class="q">' + esc((top().text || '').slice(0, 80)) + '</p><div class="row"><button class="gold" data-a="resend">重新送出，數字不再變</button><button data-a="undo">撤回，回到按之前</button></div>');
   }
@@ -114,7 +138,7 @@
     var d = e.data; if (!EMB || e.source !== parent || e.origin !== HOST || !d || d.zm !== 1) return;
     if (d.t === 'state') chain = chain.then(function () { return onState(d); }).catch(function (x) { toast('讀取對話出錯：' + x.message); });
     else if (d.t === 'busy') { if (d.on && !busy) busyAt = Date.now(); busy = d.on; draw1(); }
-    else if (d.t === 'consumed') { if (V && d.n === V.n + 1) { commit(cp(V.s), notes() + CHAT, d.text); save(); draw(); } }
+    else if (d.t === 'consumed') { if (V && d.n === V.n + 1 && (d.conv === undefined || d.conv === conv)) { commit(cp(V.s), notes() + CHAT, d.text); save(); draw(); } }
     else if (d.t === 'filled' && d.err) { toast(d.err); if (V && top() && top().n === d.n && !top().seen) { var t = top().text; undo(); if (V && waitDraft === t) $('input').value = t; } }
     else if (d.t === 'unsent') pend();
     else if (d.t === 'shown') [60, 300, 900].forEach(function (ms) { setTimeout(bottom, ms); });   /* 剛顯示時框架尺寸還是 0，等它更新 */
@@ -124,7 +148,7 @@
   function setTab(t) { tab = t; document.body.setAttribute('data-tab', t);[].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-t') === t); }); if (t === 'mid') bottom(); }
   function bottom() { var s = $('stream'); s.scrollTop = s.scrollHeight; }
   function draw1() {
-    var p = top(), wait = p && !p.seen, on = busy || (wait && Date.now() - p.at < 9000); $('busy').hidden = !on; $('busyT').textContent = busy ? 'AI 回覆中，' + Math.floor((Date.now() - busyAt) / 1000) + ' 秒' : '送出中';
+    var p = top(), wait = p && !p.seen, on = busy || (wait && Date.now() - p.at < 9000); $('busy').hidden = !on && !held; $('busyT').textContent = held ? '等對話載入' : busy ? 'AI 回覆中，' + Math.floor((Date.now() - busyAt) / 1000) + ' 秒' : '送出中';
     $('stuck').hidden = !(wait && !on);
   }
   setInterval(draw1, 1000);
@@ -241,15 +265,15 @@
   function found() {
     var g = function (i, n) { return L.clean($(i).value, n); }, e = '', age = parseInt($('fAge').value, 10), u = { name: g('fName', 8), sect: g('fSect', 8), wp: g('fWp', 8) || '鐵棍', aim: g('fAim', 24), look: g('fLook', 24), sex: F.sex, age: age, way: F.way, place: F.place, dis: F.dis };
     if (!u.name) e = '請填你的名字'; else if (!u.sect) e = '請填門派名'; else if (!(age >= 18 && age <= 80)) e = '年齡要在 18 到 80 之間'; else if (F.dis.length !== 2) e = '請選兩位最早跟著你的人'; else if (D.P.some(function (p) { return p.n === u.name; })) e = '這個名字和門裡的人撞名，請換一個';
-    $('fErr').textContent = e; if (e) return; if (busy) return toast('AI 還在回覆，請稍候');
+    $('fErr').textContent = e; if (e) return; if (busy) return toast('AI 還在回覆，請稍候'); if (held) return toast('對話還在切換，請稍候');
     V = { v: 1, role: role, aid: rid(3), n: 1000 + Math.floor(Math.random() * 8000), s: E.found(u, crypto.getRandomValues(new Uint32Array(1))[0]), notes: [], log: [], snaps: [] };
     var A = D.P[F.dis[0]].n, B = D.P[F.dis[1]].n;
     go(null, '立派。' + u.name + '三月初七夜裡穿越到此，半個月來一路逃難，在' + D.PLACE[u.place].n + '落腳，結識' + A + '和' + B + '。今天立下「' + u.sect + '」，兩人成為最早的弟子，另有四名雜役。現在是三月下旬，還沒有建築，沒有別的結果。請用一兩段交代這半個月，再演立派當天。', '在' + D.PLACE[u.place].n + '，我當著' + A + '和' + B + '的面，說出門派的名字：' + u.sect + (u.aim ? '。宗旨是' + u.aim : '') + '。', ['立下「' + u.sect + '」'], true); setTab('mid');
   }
 
   /* ---------- 視窗 ---------- */
-  function modal(h) { $('modal').className = ''; $('mBody').innerHTML = h; $('modal').hidden = false; }
-  function closeM() { $('modal').hidden = true; }
+  function modal(h) { clr = false; $('modal').className = ''; $('mBody').innerHTML = h; $('modal').hidden = false; }
+  function closeM() { clr = false; $('modal').hidden = true; }
   function free(e, note, log) { if (e) return toast(e); var p = top(); if (p) p.dirty = true; if (note) V.notes.push(note); if (log) V.log.push({ n: V.n, t: V.s.t, k: 'f', s: log }); save(); draw(); }
   function mBuild(i) {
     var s = S(), b = D.B[i], lv = s.b[i], on = s.pj === i;

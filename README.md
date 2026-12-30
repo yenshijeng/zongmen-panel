@@ -12,5 +12,5 @@ LunaTalk《神兵隕世錄・開宗立派的我，身上帶著第八顆珠子 V2
 - `loader/loader.js` 跑在聊天頁；`loader/rules.json` 版面規則（`node tools/build-rules.js` 產生）
 - 開場白要放 `[[ZM_OP]]`，版面規則常駐觸發字 `[[ZM_PANEL]]`
 
-測試：`node test/engine.test.js`（加參數 `sim` 看平衡、`tip` 看口信按鈕說明），`python3 test/ui.py`（模擬聊天頁）、`python3 test/cloud.py`（假雲端、兩台裝置）。
+測試：`node test/engine.test.js`（加參數 `sim` 看平衡、`tip` 看口信按鈕說明），`python3 test/ui.py`（模擬聊天頁）、`python3 test/cloud.py`（假雲端、兩台裝置）、`python3 test/mix.py`（換對話不混檔）。
 改版時 index.html 裡的 `?v=` 要一起改。
