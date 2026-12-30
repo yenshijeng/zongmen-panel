@@ -4,6 +4,7 @@ LunaTalk《神兵隕世錄・開宗立派的我，身上帶著第八顆珠子 V2
 - `js/data.js` 建築、差事、弟子、小事（順序是狀態行代號，只能往後加）
 - `js/engine.js` 純規則，不碰畫面；`js/line.js` 狀態行、訊息格式、讀 AI 回覆
 - `img/sect_base.webp` 山門圖底圖；建築座標在 `js/data.js` 的 `D.SPOT`
+- `img/av/編號.webp` 弟子頭像，編號同 `D.P` 順序
 - `js/app.js` 畫面與對話對齊；`js/store.js` 本機存檔（IndexedDB）
 - `loader/loader.js` 跑在聊天頁；`loader/rules.json` 版面規則（`node tools/build-rules.js` 產生）
 - 開場白要放 `[[ZM_OP]]`，版面規則常駐觸發字 `[[ZM_PANEL]]`

@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.2.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.3.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -141,17 +141,19 @@
     /* 右：門主與弟子 */
     var fj = document.activeElement && document.activeElement.getAttribute('data-job');
     $('ppl').innerHTML = person(s, 'me') + s.dis.map(function (x) { return person(s, x.id); }).join('') + '<p class="dim">雜役 ' + s.w + '／' + E.cap(s) + ' 人。每三人抵一個工，平時種糧，冬天沒有收成。</p>';
-    $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
+    $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = (s.cand[0] === 'w' ? '' : face(s.cand)) + '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
     if (fj) { var fe = $('ppl').querySelector('[data-job="' + fj + '"]'); if (fe) fe.focus(); }
     drawStream(); saws(s);
   }
+  /* 弟子頭像：img/av/編號.webp，編號同 D.P 順序。讀不到就藏起來，名字仍在 */
+  function face(id) { return '<img class="av" src="img/av/' + id + '.webp" alt="" onerror="this.remove()">'; }
   /* 山門圖：底圖＋建築牌＋這旬在場的人。小圖用名字最後一字，放大才寫全名 */
   function mapHtml(s) {
     var at = D.B.map(function () { return []; }), out = [];
     ['me'].concat(s.dis.map(function (x) { return x.id; })).forEach(function (id) {
       var x = E.who(s, id), i = x.back ? -1 : x.inj ? 5 : x.job === 'b' ? s.pj : D.AT[x.job]; (i >= 0 ? at[i] : out).push(id);
     });
-    var chip = function (id) { var n = E.nameOf(s, id), x = E.who(s, id), z = Array.from(n); return '<i class="' + (id === 'me' ? 'me' : '') + (x.inj ? ' hurt' : '') + '" title="' + esc(n) + '"><em>' + esc(z[z.length - 1]) + '</em><u>' + esc(n) + '</u></i>'; };
+    var chip = function (id) { var n = E.nameOf(s, id), x = E.who(s, id), z = Array.from(n); return '<i class="' + (id === 'me' ? 'me' : '') + (x.inj ? ' hurt' : '') + '" title="' + esc(n) + '">' + (id === 'me' ? '<em>' + esc(z[z.length - 1]) + '</em>' : face(id)) + '<u>' + esc(n) + '</u></i>'; };
     var h = D.B.map(function (b, i) {
       var lv = s.b[i], on = s.pj === i, p = D.SPOT[i], st = on ? '還要 ' + s.pw + ' 工' : lv ? (lv === 1 ? '一級' : '二級') : '未建';
       return '<button class="bd' + (lv ? '' : ' no') + (on ? ' on' : '') + '" data-a="bd" data-i="' + i + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + p[2] + '%;height:' + p[3] + '%"><span class="tag"><b>' + b.n + '</b><small>' + st + '</small></span>' + (at[i].length ? '<span class="who">' + at[i].map(chip).join('') + '</span>' : '') + '</button>';
@@ -173,12 +175,12 @@
     if (!me) st.push('<em class="' + (md <= -3 ? 'r' : '') + '">' + (md <= -4 ? '想離開' : md <= -2 ? '心裡有怨' : md < 2 ? '平常' : md < 4 ? '信服' : '死心塌地') + '</em>');
     if (x.xp >= 100) st.push('<em class="t">差一個契機</em>');
     var js = Object.keys(D.JOB).filter(function (j) { return D.JOB[j].who.indexOf(me ? 'm' : 'd') >= 0; });
-    return '<article class="pp"><header><b>' + esc(me ? s.u.name : P.n) + '</b>' + (me ? '<i>門主</i>' : '') + '<span>' + E.realm(x.lv) + '</span></header><p>' + esc([P.sex, P.age + ' 歲', P.from, P.way, '用' + P.wp].filter(Boolean).join('，')) + '</p><div class="xp"><i style="width:' + Math.min(100, x.xp | 0) + '%"></i></div><div class="st">' + st.join('') + '</div>' +
+    return '<article class="pp' + (me ? '' : ' hv') + '">' + (me ? '' : face(id)) + '<header><b>' + esc(me ? s.u.name : P.n) + '</b>' + (me ? '<i>門主</i>' : '') + '<span>' + E.realm(x.lv) + '</span></header><p>' + esc([P.sex, P.age + ' 歲', P.from, P.way, '用' + P.wp].filter(Boolean).join('，')) + '</p><div class="xp"><i style="width:' + Math.min(100, x.xp | 0) + '%"></i></div><div class="st">' + st.join('') + '</div>' +
       '<label>這旬<select data-job="' + id + '"' + (x.back ? ' disabled' : '') + '>' + js.map(function (j) { var e = E.canJob(s, id, j); return '<option value="' + j + '"' + (x.job === j ? ' selected' : '') + (e && x.job !== j ? ' disabled' : '') + '>' + D.JOB[j].n + (e && x.job !== j ? '（' + e + '）' : '') + '</option>'; }).join('') + '</select></label><small>' + D.JOB[x.job].tip + '</small></article>';
   }
   function saws(s) { var v = $('sawWho').value, a = s.dis.map(function (x) { return D.P[x.id].n; }).concat(last ? last.at : []).filter(function (n, i, z) { return z.indexOf(n) === i && n !== s.u.name && s.know.indexOf(L.clean(n, 6)) < 0; }); $('sawWho').innerHTML = '<option value="">沒有人看見珠子</option>' + a.map(function (n) { return '<option value="' + esc(L.clean(n, 6)) + '">' + esc(n) + '看見珠子</option>'; }).join(''); $('sawWho').value = a.map(function (n) { return L.clean(n, 6); }).indexOf(v) >= 0 ? v : ''; }
   var sig = '';
-  function para(t) { return t.split(/\n+/).map(function (l) { l = l.trim(); if (!l) return ''; var m = l.match(/^([^：:「」\s]{1,10})[：:]\s*([「『][\s\S]*)$/); return m ? '<p class="say"><b>' + esc(m[1]) + '</b>' + esc(m[2]) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
+  function para(t) { return t.split(/\n+/).map(function (l) { l = l.trim(); if (!l) return ''; var m = l.match(/^([^：:「」\s]{1,10})[：:]\s*([「『][\s\S]*)$/); var k = m ? D.P.map(function (p) { return p.n; }).indexOf(L.clean(m[1], 10)) : -1; return m ? '<p class="say">' + (k >= 0 ? face(k) : '') + '<b>' + esc(m[1]) + '</b>' + esc(m[2]) + '</p>' : '<p>' + esc(l) + '</p>'; }).join(''); }
   function drawStream() {
     var li = msgs.length - 1, p = top(); while (li > 0 && SUM.test(msgs[li].t)) li--;   /* 摘要排在最後時，選項仍要出現 */
     var h = msgs.map(function (m, i) {
@@ -197,7 +199,7 @@
     $('fWay').innerHTML = [['魂穿', '附身此世的人。開局凝勁境，前三個月身體不熟，動手會吃虧'], ['身穿', '帶著原本的身體。開局引氣境，練功快一倍']].map(function (a, i) { return '<button data-f="way" data-v="' + i + '"><b>' + a[0] + '</b><span>' + a[1] + '</span></button>'; }).join('');
     $('fSex').innerHTML = ['男', '女'].map(function (a) { return '<button data-f="sex" data-v="' + a + '"><b>' + a + '</b></button>'; }).join('');
     $('fPlace').innerHTML = D.PLACE.map(function (a, i) { return '<button data-f="place" data-v="' + i + '"><b>' + a.n + '</b><span>' + a.perk + '</span></button>'; }).join('');
-    $('fDis').innerHTML = D.START.map(function (i) { var P = D.P[i]; return '<button data-f="dis" data-v="' + i + '"><b>' + P.n + '</b><span>' + [P.sex, P.age + ' 歲', P.from, E.realm(P.lv), P.way].join('，') + '</span></button>'; }).join('');
+    $('fDis').innerHTML = D.START.map(function (i) { var P = D.P[i]; return '<button data-f="dis" data-v="' + i + '">' + face(i) + '<b>' + P.n + '</b><span>' + [P.sex, P.age + ' 歲', P.from, E.realm(P.lv), P.way].join('，') + '</span></button>'; }).join('');
     paintF();
     ST.keys('s:' + role + ':').then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== key(); }).map(function (k) { return ST.get(k); })); }).then(function (a) {
       a = a.filter(function (v) { return v && v.s && v.role === role; }).sort(function (x, y) { return y.at - x.at; }).slice(0, 3); if (!a.length) return; $('fCont').hidden = false;
