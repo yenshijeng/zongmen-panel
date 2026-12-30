@@ -2,6 +2,7 @@
 LunaTalk《神兵隕世錄・開宗立派的我，身上帶著第八顆珠子 V2.0》門派面板。面板算數值與骰子，AI 只負責敘事。
 
 - `js/data.js` 建築、差事、弟子、小事（順序是狀態行代號，只能往後加）
+- `js/kx.js` 口信 30 件（只能往後加）；給人看的清單用 `node tools/kx_md.js` 產生
 - `js/engine.js` 純規則，不碰畫面；`js/line.js` 狀態行、訊息格式、讀 AI 回覆
 - `img/sect_base.webp` 山門圖底圖；建築座標在 `js/data.js` 的 `D.SPOT`
 - `img/av/編號.webp` 弟子頭像，編號同 `D.P` 順序
@@ -10,5 +11,5 @@ LunaTalk《神兵隕世錄・開宗立派的我，身上帶著第八顆珠子 V2
 - `loader/loader.js` 跑在聊天頁；`loader/rules.json` 版面規則（`node tools/build-rules.js` 產生）
 - 開場白要放 `[[ZM_OP]]`，版面規則常駐觸發字 `[[ZM_PANEL]]`
 
-測試：`node test/engine.test.js`（加參數 1 看平衡），`python3 test/ui.py`（模擬聊天頁）。
+測試：`node test/engine.test.js`（加參數 `sim` 看平衡、`tip` 看口信按鈕說明），`python3 test/ui.py`（模擬聊天頁）。
 改版時 index.html 裡的 `?v=` 要一起改。

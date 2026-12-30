@@ -48,6 +48,13 @@ with sync_playwright() as p:
     pg.wait_for_timeout(4500);ok(f.evaluate(line)==A,'回溯兩回合退回');pas(pg,f);r2=pg.evaluate('SENT[SENT.length-1].split("【裁定】")[1].split("【目前】")[0]');ok(r1==r2 and f.evaluate(line)==B,'回溯後結果相同')
     # 重說
     pg.evaluate("LIST[LIST.length-1].t='【記】地點=甲｜在場=阿綾\\n【記】心情 阿綾=-1\\n【記】見到珠子=阿綾\\n【選】甲｜乙｜丙\\n【文】\\n換了一版';rend()");pg.wait_for_timeout(3500);ok(f.evaluate(G+".know.join()")=='阿綾' and '阿綾' in f.inner_text('#pearl'),'重說後照新回覆')
+    # 口信：掛著時訊息會提、答覆入帳、回溯後可以重答且同答案同結果、不答有後果
+    def setk():f.evaluate("(()=>{var s=ZMT.V.s;s.k.on={i:8,a:1,b:0};s.g=50;s.w=Math.max(s.w,3);document.querySelector('[data-job=me]').dispatchEvent(new Event('change',{bubbles:true}))})()")
+    setk();ok(f.is_visible('#kxBar') and f.locator('.visit [data-a=kx]').count()>=1,'口信出現');say(pg,f,'我先問清楚是誰欠的');ok('還沒答覆' in pg.evaluate('SENT[SENT.length-1]') and f.is_visible('#kxBar'),'聊天時口信還在');K0=f.evaluate(line)
+    def kans(i):f.click('#kxBar');pg.screenshot(path='/tmp/zm/kx.png');f.click('[data-a=kxo][data-i="%d"]'%i);idle(pg,f);return pg.evaluate('SENT[SENT.length-1].split("【裁定】")[1].split("【目前】")[0]')
+    r1=kans(2);ok('門主決定：把他們趕走' in r1 and not f.is_visible('#kxBar'),'口信答覆送出',r1);print(r1);K1=f.evaluate(line);pg.evaluate('LIST=LIST.slice(0,-2);rend()');pg.wait_for_timeout(4500);ok(f.evaluate(line)==K0 and f.is_visible('#kxBar'),'回溯後口信回來')
+    ok(kans(2)==r1 and f.evaluate(line)==K1,'同樣答案同樣結果');pg.evaluate('LIST=LIST.slice(0,-2);rend()');pg.wait_for_timeout(4500);w=f.evaluate(G+".w");kans(1);ok(f.evaluate(G+".w")==w-1,'改選別的有不同結果')
+    setk();pas(pg,f);ok('一直沒有答覆' in pg.evaluate('SENT[SENT.length-1]'),'過旬沒答照不答處理');f.click('[data-a=log]');ok('口信' in f.inner_text('#mBody'),'紀事有口信');f.click('[data-a=x]')
     # 沒送到
     x=st(f);pg.evaluate('DROP=true');f.click('[data-a=pass]');f.click('[data-a=dopass]');f.wait_for_selector('[data-a=undo]',timeout=15000);ok('沒有送到' in f.inner_text('#mBody'),'沒送到會問');f.click('[data-a=undo]');ok(st(f)==x,'撤回回到原狀');pg.evaluate("DROP=false;document.querySelector('textarea').value=''")
     # 重新整理沿用本機

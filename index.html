@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>神兵隕世錄・門派</title><link rel="stylesheet" href="css/panel.css?v=0.4.0"></head>
+<title>神兵隕世錄・門派</title><link rel="stylesheet" href="css/panel.css?v=0.5.0"></head>
 <body data-tab="mid">
 <div id="load" class="cover"><p>正在讀取對話</p><button data-a="min">回聊天</button></div>
 <div id="lost" class="cover" hidden><h2>讀不到門派的進度</h2><p>畫面上的訊息沒有帶進度，這台也沒有存檔。回聊天往上翻到較早的訊息，面板會自動接回；或重新立派。</p><div class="row"><button class="gold" data-a="min">回聊天</button><button data-a="refound">重新立派</button></div></div>
@@ -26,11 +26,11 @@
   <header id="top"><div class="plaque"><h1 id="sect"></h1></div><div class="tt"><b id="date"></b><span id="sub"></span></div><div id="gold" class="res"></div><button id="food" class="res" data-a="food" title="買糧"></button><nav><button data-a="log">紀事</button><button data-a="menu">存檔</button><button data-a="min">回聊天</button></nav></header>
   <aside id="left"><div id="blds" class="map"></div><button id="mapBig" data-a="map">放大山門圖</button><section id="pearl"></section><section id="goal"></section></aside>
   <main id="mid"><div id="stream"></div><p id="busy" hidden><i></i><span id="busyT"></span></p><button id="stuck" data-a="stuck" hidden>上一則訊息沒有送到，點這裡處理</button>
-    <footer><div class="acts"><button class="gold" data-a="pass">過這一旬</button><button data-a="act">當場分勝負</button><select id="sawWho" aria-label="有沒有人看見珠子"></select></div><div class="in"><textarea id="input" rows="2" placeholder="說話或行動，不會過旬"></textarea><button data-a="send">送出</button></div></footer></main>
+    <button id="kxBar" data-a="kx" hidden></button><footer><div class="acts"><button class="gold" data-a="pass">過這一旬</button><button data-a="act">當場分勝負</button><select id="sawWho" aria-label="有沒有人看見珠子"></select></div><div class="in"><textarea id="input" rows="2" placeholder="說話或行動，不會過旬"></textarea><button data-a="send">送出</button></div></footer></main>
   <aside id="right"><section id="cand" hidden></section><h3>這旬的差事</h3><div id="ppl"></div></aside>
   <nav id="tabs"><button data-t="left">山門</button><button data-t="mid">劇情</button><button data-t="right">弟子</button></nav>
 </div>
 <div id="modal" hidden><div class="mb" role="dialog"><button class="mx" data-a="x" aria-label="關閉">✕</button><div id="mBody"></div></div></div>
 <div id="toast" role="status" hidden></div>
-<script src="js/data.js?v=0.4.0"></script><script src="js/engine.js?v=0.4.0"></script><script src="js/s2t.js?v=0.4.0"></script><script src="js/line.js?v=0.4.0"></script><script src="js/store.js?v=0.4.0"></script><script src="js/app.js?v=0.4.0"></script>
+<script src="js/data.js?v=0.5.0"></script><script src="js/kx.js?v=0.5.0"></script><script src="js/engine.js?v=0.5.0"></script><script src="js/s2t.js?v=0.5.0"></script><script src="js/line.js?v=0.5.0"></script><script src="js/store.js?v=0.5.0"></script><script src="js/app.js?v=0.5.0"></script>
 </body></html>
