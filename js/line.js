@@ -55,7 +55,7 @@
     a.push('雜役' + S.w + '人', '珠子：' + D.PEARL[E.pearl(S.t)], '門主：' + u.name + '（' + E.age(S, 'me') + '歲，' + u.sex + '，現代人' + D.WAY[u.way] + '，' + E.big(S.m.lv) + '，用' + u.wp + (u.look ? '，' + u.look : '') + (S.m.inj ? '，身上有傷' : '') + '）');
     if (u.aim) a.push('宗旨：' + u.aim); if (E.K(S).on) a.push('還沒答覆：' + E.kxBy(S) + '為「' + D.KX[S.k.on.i].n + '」在等門主拿主意，這件事還沒有結果');
     var out = S.dis.filter(function (x) { return x.back; }).map(function (x) { return D.p(x.id).n; }); if (out.length) a.push('不在山上：' + out.join('、'));
-    if (S.el.length) a.push('長老：' + S.el.map(function (x) { return D.p(x.id).n; }).join('、')); if (S.us >= 0) a.push(D.p(S.us).n + '不肯交還掌門之位，還沒有結果');
+    if (S.el.length) a.push('長老：' + S.el.map(function (x) { return D.p(x.id).n; }).join('、')); if (S.us >= 0) a.push(D.p(S.us).n + '不肯交還掌門之位，還沒有結果（不要替這個人編出裁定沒寫過的戰事、欠債或新弟子）');
     var gn = S.gone.slice(-4).map(function (i) { return D.p(i).n; }); if (gn.length) a.push('不在門裡的人：' + gn.join('、'));
     return a.join('｜');
   };

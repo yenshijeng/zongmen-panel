@@ -178,10 +178,10 @@
     }
     ev.sort(function (a, b) { return a[0] - b[0]; }); var top = ev.filter(function (e) { return e[0] <= 4; }).slice(0, 5); if (!top.length) top = ev.slice(0, 1); var rest = ev.filter(function (e) { return top.indexOf(e) < 0; });
     var s = '門主閉關 ' + C.done + ' 個月出關' + (how === 'done' ? '' : how === 'force' ? '，是被大事叫出來的，原本要閉 ' + C.mo + ' 個月' : '，為了門外的事提早出來') + '。現在是' + E.date(S.t) + '。' + (d >= 0 ? '這段日子代掌門的是' + N(S, d) + '（' + D.TR[D.p(d).tr] + '），方針是' + D.POL[C.pol].n + '。' : '這段日子沒有託付給誰。') + (word ? '門主閉關前交代過一句：「' + word + '」。' : '');
-    s += '重點演：' + (top.length ? top.map(function (e, i) { return CN[i] + '、' + e[1] + '。'; }).join('') : '門裡平靜無事。'); if (us) s += '最後演：' + N(S, d) + '不肯交還掌門之位，' + X.pron(d) + us + '，當著眾人的面把話說出來，門主還沒有回應，演到' + X.pron(d) + '說完為止，不要演出結果。';
+    s += (top.length ? '這幾件都要讓門主在這一段裡知道，由在場的人說出口：' : '重點演：') + (top.length ? top.map(function (e, i) { return CN[i] + '、' + (C.done > 1 && !/現在|還沒交手|還沒有交手|還沒說|還在山門外|等著聽|剛撲滅/.test(e[1]) ? E.xun(e[2]).replace(/[上中下]旬/, '') + '，' : '') + e[1] + '。'; }).join('') : '門裡平靜無事。'); if (us) s += '最後演：' + N(S, d) + '不肯交還掌門之位，' + X.pron(d) + us + '，當著眾人的面把話說出來，門主還沒有回應，演到' + X.pron(d) + '說完為止，不要演出結果。';
     if (rest.length) { var q = [], len = 0; rest.forEach(function (e) { if (q.length < 8 && len < 200) { q.push(e[1]); len += e[1].length; } }); s += '其他一句帶過：' + q.join('；') + '。'; }
     s += '門主現在是' + E.realm(S.m.lv) + '。帳面：銀兩從 ' + C.g0 + ' 變成 ' + S.g + '，糧食從 ' + C.f0 + ' 變成 ' + S.f + '，都已算好。';
-    var gone = ev.filter(function (e) { return e[0] < 2; }).length ? S.gone.slice(-3).map(function (i) { return D.p(i).n; }) : []; if (gone.length) s += '已經不在門裡的人：' + gone.join('、') + '，不要讓他們出場。';
+    var gone = ev.filter(function (e) { return e[0] < 2; }).length ? S.gone.slice(-3).map(function (i) { return D.p(i).n; }) : []; if (gone.length) s += '已經不在門裡的人：' + gone.join('、') + '，本人不能出場，但要有人說起。';
     ev.sort(function (a, b) { return a[2] - b[2]; }); return { say: s, ev: ev, us: !!us, done: C.done, mo: C.mo };
   };
 
