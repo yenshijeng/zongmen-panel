@@ -89,11 +89,11 @@
   E.seek = function (S, bigs, hi) {
     var g = S.go, me = S.u.name, wait = S.met.filter(function (m) { return m[1] === 1 && D.MEET[m[0]] && D.MEET[m[0]].go === g; }), id, m;
     if (!hit(S, 0.72 + (S.tog ? 0.2 : 0))) { bigs.push(me + '去' + D.GO[g] + '走了一趟，沒有遇到特別的人'); return; }
-    if (wait.length && hit(S, 0.85)) { m = pick(S, wait); id = m[0]; m[1] = 2; m[2] = S.t; bigs.unshift(me + '在' + D.GO[g] + '又遇見' + intro(S, id) + '，這次知道了' + X.pron(id) + '的牽掛：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，演到這裡為止'); return; }
+    if (wait.length && hit(S, 0.85)) { m = pick(S, wait); id = m[0]; m[1] = 2; m[2] = S.t; bigs.unshift(me + '在' + D.GO[g] + '又遇見' + intro(S, id) + '，這次知道了' + X.pron(id) + '的牽掛：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，不要替門主決定'); return; }
     var fix = D.MEET.map(function (_, i) { return i; }).filter(function (i) { return D.MEET[i].go === g && !E.who(S, i) && !E.metAt(S, i) && S.gone.indexOf(i) < 0 && D.p(i).lv <= 6 + S.stage; });
     if (S.met.length >= 5) { bigs.push(me + '去' + D.GO[g] + '走了一趟，見到的都是見過的人'); return; }
     if (fix.length && hit(S, 0.75)) { id = pick(S, fix); S.met.push([id, 1, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '：' + D.MEET[id].see + '。' + X.pron(id) + '沒有要拜師的意思，還不熟'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n); return; }
-    id = E.newId(S); S.met.push([id, 2, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '，' + X.pron(id) + '有心學武，卻有一件事放不下：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，演到這裡為止'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n);
+    id = E.newId(S); S.met.push([id, 2, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '，' + X.pron(id) + '有心學武，卻有一件事放不下：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，不要替門主決定'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n);
   };
   /* 擱一年沒理，人就去了別處 */
   E.metTick = function (S, bigs) { S.met = S.met.filter(function (m) { m[3] = 0; if (S.t - m[2] < 36) return true; E.away(S, m[0]); bigs.push('聽說先前見過的' + D.p(m[0]).n + '投了別的門派'); return false; }); };
