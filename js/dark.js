@@ -8,8 +8,8 @@
   /* c 條件，回傳牽涉的人或 null；a 三幕的文字；o 選項 [名稱, 說明, 做法, 不能選的理由] */
   D.DARK = [
     { n: '失散的親人', c: function (S) { var a = adu(S); return a.length ? [pick(S, a).id] : null; },
-      a: [function (S, e) { return '有人來到山門，說是' + nm(S, e[3]) + '失散多年的哥哥。說得出小時候的事，也說錯了一件'; }, function (S, e) { return nm(S, e[3]) + '的哥哥在客舍住下了，人緣很好，借過兩次錢，都還了'; }, function (S, e) { return nm(S, e[3]) + '的哥哥說家裡還有田，要帶' + he(e[3]) + '走'; }],
-      o: [['讓他們自己決定', '看交情，留下或離開', function (S, e) { var x = E.who(S, e[3]), n = nm(S, e[3]); if (hit(S, [0.3, 0.5, 0.75, 0.95][E.bst(x)])) { x.bd = Math.min(20, x.bd + 2); return n + '送走了哥哥，自己留了下來，沒有說為什麼。'; } E.drop(S, e[3]); return n + '跟著哥哥走了，下山前對門主行了大禮。'; }],
+      a: [function (S, e) { return '有人來到山門，說是' + nm(S, e[3]) + '失散多年的哥哥。說得出小時候的事，也說錯了一件'; }, function (S, e) { return '那位自稱是' + nm(S, e[3]) + '哥哥的人在客舍住下了，人緣很好，借過兩次錢，都還了'; }, function (S, e) { return '那位自稱是' + nm(S, e[3]) + '哥哥的人說家裡還有田，要帶' + nm(S, e[3]) + '走'; }],
+      o: [['讓他們自己決定', '看交情，留下或離開', function (S, e) { var x = E.who(S, e[3]), n = nm(S, e[3]); if (hit(S, [0.3, 0.5, 0.75, 0.95][E.bst(x)])) { x.bd = Math.min(20, x.bd + 2); return n + '送走了那個人，自己留了下來，沒有說為什麼。'; } E.drop(S, e[3]); return n + '跟著那個人走了，下山前對門主行了大禮。'; }],
         ['先查清楚', '用 1 點心力，一定查得到真假；' + '弟子心情 −1', function (S, e) { S.hp--; e[5] = 1; md(S, e[3], -1); return '查清楚了：' + ['這人真的是' + nm(S, e[3]) + '的哥哥，也是真心來接人', '這人真的是' + nm(S, e[3]) + '的哥哥，可是欠了一大筆債，想拿' + he(e[3]) + '去抵', '這人是假的，那些事是從真哥哥那裡聽來的，真的那位已經死了'][truth(S, e)] + '。' + nm(S, e[3]) + '知道門主在查，還沒有人告訴' + he(e[3]) + '結果。要不要讓人走，門主還沒有決定。'; }, function (S, e) { return e[5] ? '已經查過了' : S.hp < 1 ? '這旬的心力用完了' : ''; }, 1],
         ['把人趕走', '是假的就沒事，是真的' + '弟子不會原諒你', function (S, e) { var t = truth(S, e), x = E.who(S, e[3]), n = nm(S, e[3]); if (t === 0) { md(S, e[3], -5); x.bd = Math.min(x.bd, 2); return '門主把那人趕下山。' + n + '站在山門口看了很久，沒有再跟門主說話。'; } md(S, e[3], t === 1 ? -2 : e[5] ? 1 : 0); return '門主把那人趕下山。' + (t === 1 ? n + '心裡不好受。' : '過了幾天，有人說那人在別的鎮上又認了一個弟弟。'); }]] },
     { n: '喜歡上同一個人', c: function (S) { var a = adu(S), i = a.length > 2 ? ri(S, 0, a.length - 1) : -1; if (i < 0) return null; var x = a.splice(i, 1)[0]; return [x.id, a[0].id, a[1].id]; },
