@@ -59,7 +59,7 @@
   /* 久沒陪伴會淡，最多淡到熟識 */
   E.fade = function (S) { S.dis.concat(S.el).forEach(function (x) { if (S.t - x.bt >= 30) { if (x.bd > 3) x.bd--; x.bt += 24; } }); };
   E.story = function (S, x) {
-    var s = E.bst(x); return D.p(x.id).gen ? !x.tk && s >= 2 ? genStory(S, x.id) : '' : x.tk < s ? D.STORY[x.id][x.tk] : '';
+    var s = E.bst(x); if (D.p(x.id).kin) return ''; return D.p(x.id).gen ? !x.tk && s >= 2 ? genStory(S, x.id) : '' : x.tk < s ? D.STORY[x.id][x.tk] : '';
   };
   /* 已經說過的往事 */
   E.told = function (S, x) { return D.p(x.id).gen ? x.tk ? [genStory(S, x.id)] : [] : D.STORY[x.id].slice(0, x.tk); };
@@ -77,7 +77,7 @@
     } else {
       S.tog = 1; if (hit(S, 0.14)) { x.be = 1; x.bd = cl(x.bd + 2, 0, 20); s += '下山，路上遇上一夥劫匪，兩人背靠背打退了，誰也沒有重傷，沒有得到錢糧。'; } else if (hit(S, 0.3)) { S.edge = 1; s += '下山走走，聽到一條消息：「' + pick(S, D.RUMOR) + '」。'; } else s += '下山走走，沒有遇到特別的事。';
     }
-    return { say: s + '兩人的交情是「' + D.BOND[E.bst(x)] + '」' + ((a = E.bst(x) > b0 ? D.BOND[E.bst(x)] : '') ? '，這次又近了一步' : '') + '。這一段只演這兩個人，不要帶出別的事。', log: '陪' + n + D.WITH[w].n + (t ? '，' + he + '說起一件往事' : '') + (a ? '，交情到了「' + a + '」' : ''), story: t, up: a, hi: a && E.bst(x) >= 2 ? '和' + n + '的交情到了「' + a + '」' : up && x.lv % 3 === 1 && x.lv > lv0 ? n + '跨入' + E.realm(x.lv) : '' };
+    return { say: s + E.loveWith(S, x, w) + '兩人的交情是「' + D.BOND[E.bst(x)] + '」' + ((a = E.bst(x) > b0 ? D.BOND[E.bst(x)] : '') ? '，這次又近了一步' : '') + '。這一段只演這兩個人，不要帶出別的事。', log: '陪' + n + D.WITH[w].n + (t ? '，' + he + '說起一件往事' : '') + (a ? '，交情到了「' + a + '」' : ''), story: t, up: a, hi: a && E.bst(x) >= 2 ? '和' + n + '的交情到了「' + a + '」' : up && x.lv % 3 === 1 && x.lv > lv0 ? n + '跨入' + E.realm(x.lv) : '' };
   };
 
   /* ---------- 下山走走。S.met＝[編號, 1 遇見過／2 知道牽掛／3 願意來等位子, 上次的時間, 這旬試過] ---------- */
@@ -92,7 +92,7 @@
     if (wait.length && hit(S, 0.85)) { m = pick(S, wait); id = m[0]; m[1] = 2; m[2] = S.t; bigs.unshift(me + '在' + D.GO[g] + '又遇見' + intro(S, id) + '，這次知道了' + X.pron(id) + '的牽掛：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，不要替門主決定'); return; }
     var fix = D.MEET.map(function (_, i) { return i; }).filter(function (i) { return D.MEET[i].go === g && !E.who(S, i) && !E.metAt(S, i) && S.gone.indexOf(i) < 0 && D.p(i).lv <= 6 + S.stage; });
     if (S.met.length >= 5) { bigs.push(me + '去' + D.GO[g] + '走了一趟，見到的都是見過的人'); return; }
-    if (fix.length && hit(S, 0.75)) { id = pick(S, fix); S.met.push([id, 1, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '：' + D.MEET[id].see + '。' + X.pron(id) + '沒有要拜師的意思，還不熟'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n); return; }
+    if (fix.length && hit(S, 0.75)) { id = pick(S, fix); S.met.push([id, 1, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '：' + D.MEET[id].see + '。' + X.pron(id) + '沒有要拜師的意思，還不熟，臨走時讓門主知道了名字'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n); return; }
     id = E.newId(S); S.met.push([id, 2, S.t, 0]); bigs.unshift(me + '在' + D.GO[g] + '遇見' + intro(S, id) + '，' + X.pron(id) + '有心學武，卻有一件事放不下：' + E.wantText(S, id) + '。門主還沒有決定要不要幫忙，不要替門主決定'); hi.push('在' + D.GO[g] + '遇見' + D.p(id).n);
   };
   /* 擱一年沒理，人就去了別處 */

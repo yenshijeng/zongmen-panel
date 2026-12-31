@@ -89,3 +89,4 @@ aside{overflow:auto;padding:12px;background:var(--pan)}#left{grid-area:left;bord
 @media(max-width:860px){.acts select{flex:1 0 100%}}
 
 #hp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px}#hp b{color:var(--gold);letter-spacing:2px}#hp button{min-height:34px;padding:2px 10px;font-size:13px}.st .g{color:var(--gold2)}#pearl button{margin-top:6px;min-height:34px;padding:2px 10px;font-size:13px}.kq p small{display:block}@media(max-width:860px){#hp button,#pearl button{min-height:40px}}
+.kd{border-top:1px solid var(--line);padding:8px 0}.kd button{min-height:36px;padding:2px 10px;font-size:13px;margin:4px 6px 0 0}#hp{flex-wrap:wrap;justify-content:flex-start}#hp span{margin-right:auto}

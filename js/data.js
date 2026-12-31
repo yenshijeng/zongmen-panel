@@ -76,7 +76,7 @@
     var fm = f(2), kid = f(4) === 0, a = kid ? 13 + f(5) : f(5) === 0 ? 34 + f(12) : 18 + f(16), g = fm ? GF : GM, tr = f(4), q = f(10), fr = FR.filter(function (x) { return x[1] === (a >= 22 ? 1 : 0) || a >= 18 && a < 22; });
     return { n: SN[f(SN.length)] + g[f(g.length)], sex: fm ? '女' : '男', age: a, from: fr[f(fr.length)][0], way: WY[tr][f(4)], tr: tr, tl: q < 5 ? 0 : q < 8 ? 1 : 2, lv: a < 18 ? 1 + f(2) : 2 + f(4), wp: WP[f(WP.length)], gen: 1 };
   };
-  D.p = function (id) { return id < 100 ? D.P[id] : PC[id] || (PC[id] = D.gen(id)); };
+  D.p = function (id) { return D.KID && D.KID[id] ? D.KID[id] : id < 100 ? D.P[id] : PC[id] || (PC[id] = D.gen(id)); };
   /* 修煉：每小階要幾個月（依大境界）、一次閉關上限、閉關一個月耗多少閱歷（6＝一點） */
   D.NEED = [3, 5, 10, 27, 31, 44, 60]; D.CAPM = [3, 3, 6, 12, 24, 24, 24]; D.COST = [6, 6, 6, 3, 2, 2, 2];
   D.TAL = [0.25, 0.45, 0.7];

@@ -1,14 +1,22 @@
-globalThis.window = globalThis; require('../js/data.js'); require('../js/kx.js'); require('../js/s2t.js'); require('../js/engine.js'); require('../js/bond.js'); require('../js/years.js'); require('../js/line.js');
+globalThis.window = globalThis; require('../js/data.js'); require('../js/kx.js'); require('../js/s2t.js'); require('../js/engine.js'); require('../js/bond.js'); require('../js/kin.js'); require('../js/dark.js'); require('../js/years.js'); require('../js/line.js');
 const D = ZMD, E = ZME, L = ZML, fs = require('fs'); let bad = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log('✗', m); } };
-const U = (o) => Object.assign({ name: '林遠舟', sex: '男', age: 28, way: 1, place: 1, wp: '鐵棍', sect: '守望門', aim: '不讓弱者被丟下', look: '短髮高瘦', dis: [0, 1] }, o);
+const U = (o) => Object.assign({ name: '林遠舟', sex: '男', age: 28, way: 1, place: 1, wp: '鐵棍', sect: '守望門', aim: '不讓弱者被丟下', look: '短髮高瘦', dis: [0, 1], fk: 1 }, o);
 /* 會玩的機器人。KM：口信怎麼答（隨機／一律 A／B／不答／沒有口信） */
 let KM = 'r';
 function ans(S) { if (!E.K(S).on || KM === 'n') return; const o = D.KX[S.k.on.i].opt, can = o.map((_, i) => i).filter(i => !E.kxNo(S, i)); if (!can.length) return; const w = KM === 'a' ? 0 : KM === 'b' ? 1 : can[Math.floor(E.rnd(S) * can.length)], i = can.includes(w) ? w : can[0], p = E.kxPick(S); return E.answer(S, i, o[i].pick ? p[0] : null); }
 /* 日常：DM＝用不用心力；有空位就下山走走，心力用在幫人或陪交情最淺的人 */
 let DM = 1; const DC = { w: 0, st: 0, join: 0, help: 0, fail: 0, met: 0 }; let onSay = () => {};
+let LM = 1; const LC = {}; const lc = k => LC[k] = (LC[k] || 0) + 1;
+function heartside(S) {
+  for (const x of E.partners(S)) ok(E.canLove(S, x.id), '不該談感情的人'); for (const x of S.dis.concat(S.el)) ok(!(x.lo && x.lo !== 4 && !E.canLove(S, x.id)), '孩子不進感情');
+  if (E.darkOn(S)) { const c = [0, 1, 2].filter(i => !E.darkNo(S, i)); if (c.length) { const i = c[Math.floor(E.rnd(S) * c.length)], nm = D.DARK[E.darkOn(S)[0]].n, r = E.darkDo(S, i); ok(!r.err, '暗線 ' + r.err); onSay(r.say); lc('暗' + nm); } else { E.darkDo(S, 0); lc('暗線人不在'); } }
+  S.kids.forEach((k, i) => { if (!k.n) { ok(E.nameKid(S, k.id, '小' + '甲乙丙丁戊己'[i]) === '', '取名'); lc('孩子'); } if (!k.st && !E.kidJoinNo(S, k)) { ok(!E.kidJoin(S, k.id).err, '孩子入門'); lc('孩子入門'); } });
+  if (!LM) return; const mx = LM;
+  for (const x of S.dis.concat(S.el)) for (const o of E.loveOpts(S, x.id)) { if (o[3] || o[0] === 'end' || o[0] === 'nay' || S.hp < 1) continue; if ((o[0] === 'say' || o[0] === 'yes') && E.partners(S).length >= mx) continue; const r = E.love(S, x.id, o[0]); ok(!r.err, '感情 ' + r.err); onSay(r.say); lc(o[0] + (o[0] === 'say' ? x.lo === 4 ? '拒' : '成' : '')); break; }
+}
 function daily(S) {
-  if (!DM) return; const m0 = S.met.length;
+  heartside(S); if (!DM) return; const m0 = S.met.length;
   for (let g = 0; g < 6; g++) {
     const m = S.met.find(m => m[1] === 3 && S.dis.length < 6 || m[1] === 2 && S.hp > 0 && !E.helpNo(S, m[0], false) && S.dis.length < 6); if (m) { const id = m[0], pay = D.p(id) && m[1] === 2 && S.g > E.meetOf(S, id).g + 40, r = E.help(S, id, pay); ok(!r.err, '幫忙 ' + r.err); onSay(r.say); DC.help++; if (r.join) DC.join++; if (!r.ok) DC.fail++; continue; }
     if (S.hp < 1) break; const h = S.dis.concat(S.el).filter(x => !E.withNo(S, x.id, 1)).sort((a, b) => E.rnd(S) < 0.7 ? b.bd - a.bd : a.bd - b.bd)[0]; if (!h) break;
@@ -24,7 +32,7 @@ function bot(S) {
   ids.forEach(id => { const x = E.who(S, id); if (x.back) return; if (x.inj) { x.job = 'r'; return; }
     const want = [S.g < 35 ? 'e' : 'x', S.pj >= 0 ? 'b' : 'e', S.f < E.heads(S) * 4 ? 'h' : 'x', S.b[3] ? 'm' : 'e', 'x', 'g'][i++ % 6];
     E.setJob(S, id, want) && E.setJob(S, id, 'x'); });
-  onSay = say => ok(!/undefined|NaN|null/.test(say) && say.length < 420, '日常文字 ' + say); daily(S);
+  onSay = say => ok(!/undefined|NaN|null/.test(say) && say.length < 460, '日常文字 ' + say); daily(S);
   if (DM && !S.m.inj && S.dis.length < 6 && S.met.length < 3 && S.g > 25 && E.rnd(S) < 0.6) { const w = S.met.find(m => m[1] === 1); S.go = w ? D.MEET[w[0]].go : Math.floor(E.rnd(S) * 6); S.m.job = 'a'; }
   if (E.pearl(S.t) >= 2 && !S.hid && S.dis.length && E.rnd(S) < 0.05) E.glimpse(S, D.p(S.dis[0].id).n);
 }
@@ -103,6 +111,14 @@ KM = 'r'; for (let k = 0; k < 60; k++) life(k + 1, { re: 1, way: k % 2 });
   for (let k = 0; k < 14; k++) { const Z = E.found(U({ dis: [k ? 0 : 1, k > 1 ? 1 : 2].filter(i => i !== k).concat(3).slice(0, 2) }), k + 5); if (E.who(Z, k)) continue; Z.met = [[k, 2, Z.t, 0]]; Z.g = 200; const q = E.help(Z, k, true); ok(q.join && E.who(Z, k) && !Z.met.length && Z.g === 200 - D.MEET[k].g, '了結 ' + k); RT(Z, '了結'); }
   const Z = E.found(U(), 9); while (Z.dis.length < 6) Z.dis.push(E.mk(Z, 100 + Z.dis.length * 7)); Z.met = [[5, 2, Z.t, 0]]; Z.g = 99; ok(E.help(Z, 5, true).ok && Z.met[0][1] === 3 && /已滿/.test(E.help(Z, 5).err), '滿了先等'); Z.dis.pop(); ok(E.help(Z, 5).join && E.who(Z, 5), '有位子就來');
   JSON.parse(fs.readFileSync(__dirname + '/old_line2.json')).forEach((l, i) => { const y = L.dec(l); ok(y && y.S.v === 3 && y.S.hp === 2 && y.S.dis.every(x => x.bd >= 0), '第二版 ' + i); if (y) { RT(y.S, '第二版'); y.S.cl ? E.closeRun(y.S) : E.pass(y.S); } }); }
+/* 感情、孩子、暗線的規則 */
+{ let acc = 0, ref = 0; for (let k = 0; k < 200; k++) { const S = E.found(U({ fk: k % 2 }), k * 31 + 1), x = S.dis[1]; x.bd = 10; S.g = 500; const r = E.love(S, x.id, 'say'); x.lo === 1 ? acc++ : ref++; ok(!r.err && x.bd === 10, '被拒交情不掉');
+    if (x.lo === 1) { for (let i = 0; i < 3; i++) { S.hp = 2; x.bw = 0; E.with(S, x.id, 1); } ok(x.lo === 2, '相許'); S.hp = 2; ok(!E.love(S, x.id, 'wed').err && x.lo === 3, '成親'); RT(S, '成親'); if (k < 40) { S.wk = 0; for (let i = 0; i < 260; i++) { S.g = 500; S.f = 500; if (S.k.on) E.answer(S, 0, E.kxPick(S)[0]); S.m.job = 'x'; if (E.darkOn(S)) E.darkOn(S)[1] = 9; const lo = x.lo; E.pass(S); if (k % 2 === 0) ok(!x.al && !(lo === 3 && x.lo === 5), '關掉就不變心'); else if (x.lo === 5 && lo === 3) lc('冷落後和離'); S.kids.forEach((q, j) => q.n || E.nameKid(S, q.id, '阿' + '一二三四五六'[j])); if (S.t % 20 === 0) RT(S, '家人'); } } } }
+  ok(acc > 120 && ref > 30, '答應與拒絕 ' + acc + '/' + ref);
+  const S = E.found(U(), 5), kid = Array.from({ length: 200 }, (_, i) => 100 + i).find(i => D.p(i).age === 17); S.dis.push(E.mk(S, kid)); S.t += 36 * 6; E.who(S, kid).bd = 20; ok(!E.loveOpts(S, kid).length && E.age(S, kid) === 23, '小時候認識的人長大也不行');
+  const Y = E.found(U(), 6), a = Y.dis[0], b = Y.dis[1]; a.lo = 3; a.kn = 1; b.bd = 10; b.lo = 2; b.lc = 3; Y.g = 99; ok(/告訴/.test(E.loveOpts(Y, b.id).find(o => o[0] === 'wed')[3]), '沒說清楚不能成親'); E.love(Y, b.id, 'tell'); ok(b.kn > 0, '說了就知道');
+  Y.t = 36 * 3; ok(!E.adopt(Y).err && Y.kids.length === 1, '收養'); const q = Y.kids[0]; ok(E.nameKid(Y, q.id, '石礪') !== '' && E.nameKid(Y, q.id, '小滿') === '' && D.p(q.id).n === '小滿', '取名不撞名'); q.b = Y.t - 36 * 17; ok(!E.kidJoin(Y, q.id).err && !E.loveOpts(Y, q.id).length && E.heart(Y, q.id) === 0 && E.age(Y, q.id) === 17, '孩子入門'); const l = L.enc('q', 1, Y); D.KID = {}; const z = L.dec(l).S; ok(D.p(q.id).n === '小滿' && /女兒|兒子/.test(L.person(z, q.id)), '接回來名字還在'); RT(Y, '孩子');
+  for (let i = 0; i < 8; i++) for (let c = 0; c < 3; c++) for (let k = 0; k < 30; k++) { const Z = E.found(U({ dis: [0, 1] }), k * 77 + i); Z.t = 200; [2, 3, 4].forEach(j => Z.dis.push(E.mk(Z, j))); Z.dis.forEach(x => { x.lv = 8; x.bd = 10; }); Z.win = 1; Z.w = 6; Z.fame = 100; Z.g = 200; Z.dk = [[i, 0, 200, -1, -1, -1]]; const e = Z.dk[0]; for (let g = 0; g < 3; g++) { const o = [], h = []; Z.t = e[2] + 1; E.darkTick(Z, o, h); if (!o.length) { ok(false, D.DARK[i].n + ' 第' + (g + 1) + '幕沒出來'); break; } ok(!/undefined|NaN|null/.test(o[0]), o[0]); if (Z.cand) { E.takeCand(Z, true); } RT(Z, '暗線'); if (k === 0 && c === 0 && process.argv[2] === 'dark') console.log(o[0]); } if (e[1] !== 3) continue; ok(E.darkText(Z) && L.now(Z).includes('等門主決定'), '等決定'); const no = E.darkNo(Z, c), r = E.darkDo(Z, c); ok(no || !r.err, D.DARK[i].n + c + r.err); if (!r.err) { ok(!/undefined|NaN|null/.test(r.say), r.say); if (process.argv[2] === 'dark' && k < 6) console.log('   ' + r.say); } RT(Z, '暗線後'); } }
 { const S = E.found(U(), 12), z = L.dec(L.enc('q', 1, S)).S; ok(E.closeNo(S) !== '', '前三個月不能閉關'); let c = 0; for (let i = 0; i < 4000; i++) { S.sd = i * 7919 + 1; c += E.heart(S, i % 14) > 0; } ok(c > 560 && c < 800, '私心比例 ' + c / 4000);
   const kid = Array.from({ length: 200 }, (_, i) => 100 + i).find(i => D.p(i).age < 16); S.dis.push(E.mk(S, kid)); ok(E.canJob(S, kid, 'e') === '年紀還小' && /未成年/.test(L.person(S, kid)), '孩子不接鏢'); S.t += 36 * 8; ok(E.kid(S, kid) && /情同親人/.test(L.person(S, kid)) && E.age(S, kid) === D.p(kid).age + 8, '長大後標記還在'); }
 console.log(`檢查 ${n} 項，失敗 ${bad}。狀態行最長 ${maxLen} 字，裁定最長 ${maxSay}，整則最長 ${maxMsg}`);
@@ -112,12 +128,12 @@ if (process.argv[2] === 'sim') for (const m of ['x', 'n', 'r', 'a', 'b']) for (c
   const q = (k, p) => +R.map(r => r[k]).sort((a, b) => a - b)[Math.floor(R.length * p)].toFixed(1);
   console.log({ x: '無口信', n: '都不答', r: '隨機答', a: '全選A', b: '全選B' }[m], D.PLACE[place].n.slice(0, 4), D.WAY[way], '立足', q('a', .2), q('a', .5), q('a', .8), '小有', q('b', .2), q('b', .5), q('b', .8), '銀', q('g', .5), '最低', q('min', .2), '名望', q('fame', .5), '弟子', q('d', .5), '心情', q('md', .5), '斷糧', q('hun', .8), '口信', q('kx', .1), q('kx', .5), q('kx', .9)); if (m === 'r' && place === 3) console.log(D.KX.map(e => e.n + ' ' + Math.round((ev[e.i] || 0) / 4) + '%').join('、'));
 }
-if (process.argv[2] === 'life') for (const [nm, o] of [['魂穿一般', {}], ['身穿一般', { way: 1 }], ['多過日常', { k: 1.5 }], ['好勝＋擴張', { dep: 1, pol: 1 }], ['沉穩＋低調', { dep: 0, pol: 2 }], ['精明＋守成', { dep: 3, pol: 0 }], ['出關一旬就再閉', { min: 1 }], ['不理人', { nod: 1 }]]) {
-  DM = o.nod ? 0 : 1; Object.keys(DC).forEach(k => DC[k] = 0);
+if (process.argv[2] === 'life') for (const [nm, o] of [['魂穿一般', {}], ['身穿一般', { way: 1 }], ['多過日常', { k: 1.5 }], ['好勝＋擴張', { dep: 1, pol: 1 }], ['沉穩＋低調', { dep: 0, pol: 2 }], ['精明＋守成', { dep: 3, pol: 0 }], ['出關一旬就再閉', { min: 1 }], ['不理人', { nod: 1 }], ['三位伴侶', { lm: 3 }], ['不談感情', { lm: 0 }]]) {
+  DM = o.nod ? 0 : 1; LM = o.lm == null ? 1 : o.lm; Object.keys(LC).forEach(k => delete LC[k]); Object.keys(DC).forEach(k => DC[k] = 0);
   const R = []; for (let k = 0; k < 400; k++) R.push(life(k + 1, o)); const q = f => { const a = R.map(f).sort((x, y) => x - y); return [.1, .5, .9].map(p => Math.round(a[Math.floor(a.length * p)])).join('/'); }, av = f => (R.reduce((a, r) => a + f(r), 0) / R.length).toFixed(1);
   console.log(nm, '境界 1年', q(r => r.lv[36]), '3年', q(r => r.lv[108]), '12年', q(r => r.lv[432]), '22年', q(r => r.lv[792]), '｜來回', q(r => r.ex), '親自', q(r => r.live), '閉關', q(r => r.clo), '月', q(r => r.mon));
   console.log('   強制', q(r => r.force), '敲門', q(r => r.knock), '走', q(r => r.leave), '死', q(r => r.dead), '私心發作 平均', av(r => r.heart), '零次', av(r => r.heart === 0 ? 100 : 0) + '%', '奪權 平均', av(r => r.us), '長老', q(r => r.elder), '壞事', q(r => r.bad), '不明', q(r => r.unk), '最高門人', q(r => r.top), '人數', q(r => r.n));
   console.log('   銀 1/3/12/22年', [36, 108, 432, 792].map(k => q(r => r.g[k])).join('　'), '階段', [36, 72, 108, 432].map(k => q(r => r.st[k])).join('　'), '名望', q(r => r.fame), '建築級數', q(r => r.b), '斷糧旬', q(r => r.hun));
-  console.log('   每局 陪伴', DC.w / 400, '往事', DC.st / 400, '幫忙', DC.help / 400, '未成', DC.fail / 400, '入門', DC.join / 400, '終局交情 疏/熟/信/死', [0, 1, 2, 3].map(k => av(r => r.bs[k])).join('/'));
+  console.log('   每局 陪伴', DC.w / 400, '往事', DC.st / 400, '幫忙', DC.help / 400, '未成', DC.fail / 400, '入門', DC.join / 400, '終局交情 疏/熟/信/死', [0, 1, 2, 3].map(k => av(r => r.bs[k])).join('/')); console.log('   每百局 ' + Object.keys(LC).map(k => k + ' ' + Math.round(LC[k] / 4)).join('、'));
 }
 process.exit(bad ? 1 : 0);

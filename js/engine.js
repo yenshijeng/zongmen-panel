@@ -44,18 +44,18 @@
   };
   E.setJob = function (S, id, j) { var e = E.canJob(S, id, j); if (!e) E.who(S, id).job = j; return e; };
   /* ---------- 立派 ---------- */
-  function mk(S, id) { return { id: id, lv: D.p(id).lv, xp: 0, mood: 0, job: 'x', back: 0, inj: 0, mv: 0, j: S.t, st: 0, sc: 0, pr: 0, bd: 0, be: 0, tk: 0, bt: S.t, bw: 0 }; }
+  function mk(S, id) { return { id: id, lv: D.p(id).lv, xp: 0, mood: 0, job: 'x', back: 0, inj: 0, mv: 0, j: S.t, st: 0, sc: 0, pr: 0, bd: 0, be: 0, tk: 0, bt: S.t, bw: 0, lo: 0, kn: 0, al: 0, lc: 0 }; }
   E.mk = mk;
   /* 第二版多出來的欄位：ex 閱歷（6＝一點）、gate 契機、stuck 卡住幾旬、sd 這局的底（決定私心與壽命）、dep 上次誰代掌門與連續次數、us 不肯交還的人、why 來由不明的事、cl 閉關中、el 長老。舊存檔補上 */
   E.up = function (S) {
-    if (S.v === 3) return S; if (S.v === 2) return up3(S); var one = function (x) { x.xp = Math.min(10000, Math.round((x.xp || 0) * 100)); };
+    if (S.v === 3) return E.fill(S); if (S.v === 2) return up3(S); var one = function (x) { x.xp = Math.min(10000, Math.round((x.xp || 0) * 100)); };
     S.v = 2; S.ex = 18; S.gate = 0; S.stuck = 0; S.sd = Math.imul(S.seed || 1, 2246822519) >>> 0 || 1; S.dep = { id: -1, n: 0 }; S.us = -1; S.why = []; S.cl = null; S.el = []; one(S.m); S.m.sc = 0;
     S.dis.forEach(function (x) { one(x); x.j = E.T0; x.st = 0; x.sc = 0; x.pr = 0; }); return up3(S);
   };
   /* 第三版：hp 這旬的心力、hid 珠子收在哪、go 下山去哪、tog 有人同行、sus 起疑的人、met 見過的人；門人多了交情 */
   function up3(S) {
     S.v = 3; S.hp = 2; S.hid = 0; S.go = 0; S.tog = 0; S.sus = []; S.met = [];
-    S.dis.concat(S.el).forEach(function (x) { var y = Math.floor((S.t - x.j) / 36); x.bd = cl(2 + y + Math.max(0, x.mood), 0, 10); x.be = 0; x.tk = 0; x.bt = S.t; x.bw = 0; }); return S;
+    S.dis.concat(S.el).forEach(function (x) { var y = Math.floor((S.t - x.j) / 36); x.bd = cl(2 + y + Math.max(0, x.mood), 0, 10); x.be = 0; x.tk = 0; x.bt = S.t; x.bw = 0; }); return E.fill(S);
   }
   E.found = function (u, seed) {
     var ids = (u.dis || [0, 1]).slice(0, 2);
@@ -63,7 +63,7 @@
       m: { lv: u.way === 0 ? 5 : 2, xp: 0, job: 'x', back: 0, inj: 0 }, b: [0, 0, 0, 0, 0, 0], pj: -1, pw: 0,
       dis: [], cand: '', gone: [], know: [], used: 0, seed: (seed >>> 0) || 1,
       u: { name: u.name, sex: u.sex, age: u.age, way: u.way, place: u.place, wp: u.wp, sect: u.sect, aim: u.aim, look: u.look || '' } };
-    S.dis = ids.map(function (i) { return mk(S, i); }); return E.up(S);
+    S.dis = ids.map(function (i) { return mk(S, i); }); E.up(S); S.fk = u.fk ? 1 : 0; return S;
   };
   /* ---------- 面板內操作（不耗旬） ---------- */
   E.build = function (S, i) {
@@ -285,7 +285,7 @@
     S.fame += S.b[0];
     /* 雜役種糧，冬天沒有收成 */
     var mo = E.month(S.t), winter = mo === 10 || mo === 11 || mo === 0; if (!winter) inF += Math.round(S.w * 1.5 * crop);
-    kd(function () { tickQ(S, big, say); });
+    kd(function () { tickQ(S, big, say); E.darkTick(S, big, hi); });
     /* 每旬小事 */
     var ev = event(S, guard, big); inG += ev.g > 0 ? ev.g : 0; outG += ev.g < 0 ? -ev.g : 0; inF += ev.f > 0 ? ev.f : 0; outF += ev.f < 0 ? -ev.f : 0;
     /* 開銷 */
@@ -295,10 +295,10 @@
     if (S.f < 0) { outF += S.f; S.f = 0; S.hungry = Math.min(9, S.hungry + 1); big.push('斷糧第 ' + S.hungry + ' 旬'); if (S.hungry >= 2) S.dis.forEach(function (x) { x.mood = cl(x.mood - 1, -5, 5); }); if (S.w > 0) { var q = Math.min(S.w, 2); S.w -= q; big.push(q + ' 名雜役離開'); } }
     else S.hungry = 0;
     /* 求去 */
-    var lv = S.dis.filter(function (x) { return x.mood <= -4 && !x.back && !(x.id === 2 && E.flag(S, 9)); })[0];
+    var lv = S.dis.filter(function (x) { return x.mood <= -4 && !x.back && x.lo !== 2 && x.lo !== 3 && !(x.id === 2 && E.flag(S, 9)); })[0];
     if (lv && hit(S, [0.5, 0.4, 0.2, 0.05][E.bst(lv)])) { E.drop(S, lv.id); big.unshift(D.p(lv.id).n + '離開門派，不回來了；' + E.whyText(0, lv.id)); hi.push(D.p(lv.id).n + '離開門派'); }
-    var kd2 = function (fn) { var a = S.g; fn(); if (S.g < a) outG += a - S.g; };   /* 帳已結過，之後少掉的銀兩補記支出 */
-    kd2(function () { E.plot(S, 1 / 3, big, hi, false); });
+    var kd2 = function (fn) { var a = S.g, b = S.f; fn(); if (S.g < a) outG += a - S.g; if (S.f > b) inF += S.f - b; };   /* 帳已結過，之後少掉的銀兩補記支出 */
+    kd2(function () { E.plot(S, 1 / 3, big, hi, false); E.loveTick(S, 1 / 3, big, hi, false); });
     /* 投奔 */
     if (!S.cand) {
       var pr = 0.03 + S.b[5] * 0.03 + E.fame(S.fame) * 0.02 + (S.u.place === 0 ? 0.03 : 0);   /* 寫好的十四位不會自己上門，要下山去遇見 */
@@ -375,13 +375,13 @@
   E.rnd = rnd; E.LV = ['未建', '一級', '二級', '三級'];
   /* ---------- 年紀、來去 ---------- */
   E.year = function (t) { return 24 + Math.floor(t / 36); };
-  E.age = function (S, id) { if (id === 'me') return S.u.age + E.year(S.t) - 24; var P = D.p(id), x = E.who(S, id); return P.age + E.year(S.t) - (P.gen ? E.year(x ? x.j : S.t) : 24); };
+  E.age = function (S, id) { if (id === 'me') return S.u.age + E.year(S.t) - 24; var P = D.p(id), x = E.who(S, id); if (P.born != null) return E.year(S.t) - P.born; return P.age + E.year(S.t) - (P.gen ? E.year(x ? x.j : S.t) : 24); };
   E.kid = function (S, id) { return !!D.p(id).gen && D.p(id).age < 18; };      /* 認識門主時未滿十八：永遠只有師徒、親人之情 */
   E.away = function (S, id) { S.gone = S.gone.filter(function (i) { return i !== id; }); S.gone.push(id); var g = S.gone.filter(function (i) { return i >= 100; }); if (g.length > 6) S.gone.splice(S.gone.indexOf(g[0]), 1); };
   E.drop = function (S, id) { S.dis = S.dis.filter(function (x) { return x.id !== id; }); S.el = S.el.filter(function (x) { return x.id !== id; }); E.away(S, id); K(S).eye = K(S).eye.filter(function (i) { return i !== id; }); if (S.dep.id === id) S.dep = { id: -1, n: 0 }; };
   E.whyText = function (c, id) { var t = D.WHY[c]; return id != null && D.p(id).sex === '女' ? t.replace(/^他/, '她').replace(/，他/g, '，她') : t; };
   E.newId = function (S) {
-    var used = D.P.map(function (p) { return p.n; }).concat([S.u.name], S.know, S.gone.concat(S.dis.map(function (x) { return x.id; }), S.el.map(function (x) { return x.id; }), (S.met || []).map(function (m) { return m[0]; })).map(function (i) { return D.p(i).n; })), i;
+    var used = D.P.map(function (p) { return p.n; }).concat([S.u.name], S.know, S.gone.concat(S.dis.map(function (x) { return x.id; }), S.el.map(function (x) { return x.id; }), (S.kids || []).map(function (k) { return k.id; }), (S.met || []).map(function (m) { return m[0]; })).map(function (i) { return D.p(i).n; })), i;
     for (var k = 0; k < 40; k++) { i = ri(S, 100, 46655); if (used.indexOf(D.gen(i).n) < 0) break; } return i;
   };
   E.$ = { ri: ri, hit: hit, pick: pick, cl: cl, grow: grow, chance: chance, hurt: hurt, HW: HW, moodBy: moodBy, tickQ: tickQ, pron: pron };
