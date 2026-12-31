@@ -1,4 +1,4 @@
-globalThis.window = globalThis; require('../js/data.js'); require('../js/kx.js'); require('../js/s2t.js'); require('../js/engine.js'); require('../js/line.js');
+globalThis.window = globalThis; require('../js/data.js'); require('../js/kx.js'); require('../js/s2t.js'); require('../js/engine.js'); require('../js/years.js'); require('../js/line.js');
 const D = ZMD, E = ZME, L = ZML, fs = require('fs'); let bad = 0, n = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log('✗', m); } };
 const U = (o) => Object.assign({ name: '林遠舟', sex: '男', age: 28, way: 1, place: 1, wp: '鐵棍', sect: '守望門', aim: '不讓弱者被丟下', look: '短髮高瘦', dis: [0, 1] }, o);
@@ -35,7 +35,7 @@ for (let k = 0; k < 600; k++) {
 /* 2b 口信：每一件、每個選項、每種擲骰結果；按鈕寫的和實際扣的一致 */
 { const seen = new Set(), txt = new Set();
   for (const e of D.KX) e.opt.forEach((o, i) => { for (let s = 1; s <= 40; s++) {
-    const S = E.found(U({ dis: [0, 1] }), s * 7717); S.t = 26; S.g = 80; S.f = 60; S.fame = 40; S.w = 4; S.b = [1, 1, 0, s % 2, 0, 1]; const mk = id => ({ id, lv: D.P[id].lv, xp: 100, mood: s % 5 === 0 ? -3 : 0, job: 'x', back: 0, inj: 0, mv: 0 }); S.dis = [...new Set([e.who == null ? 3 : e.who, e.a[0] ?? 2, e.b[0] ?? 10, 10])].map(mk);
+    const S = E.found(U({ dis: [0, 1] }), s * 7717); S.t = 26; S.g = 80; S.f = 60; S.fame = 40; S.w = 4; S.b = [1, 1, 0, s % 2, 0, 1]; const mk = id => Object.assign(E.mk(S, id), { xp: 10000, mood: s % 5 === 0 ? -3 : 0 }); S.dis = [...new Set([e.who == null ? 3 : e.who, e.a[0] ?? 2, e.b[0] ?? 10, 10])].map(mk);
     E.K(S).on = { i: e.i, a: e.night ? 3 : e.a[0] ?? -1, b: e.night ? -2 : e.b[0] ?? -1 }; if (e.night) S.dis.push(...(S.dis.some(x => x.id === 3) ? [] : [mk(3)]));
     const line = L.enc('q', 1, S); ok(L.enc('q', 1, L.dec(line).S) === line, '口信狀態往返 ' + e.n);
     const tip = E.kxTip(S, i); ok(tip.join().indexOf('undefined') < 0 && tip.join().indexOf('NaN') < 0, '說明 ' + e.n + tip); if (s < 3) txt.add(e.n + '/' + o.t + '：' + tip.join('｜'));
@@ -48,17 +48,52 @@ for (let k = 0; k < 600; k++) {
   /* 舊版 0.4.0 的狀態行（沒有口信欄）要讀得進來 */
   const old = require('./old_line.json'); old.forEach(l => { const y = L.dec(l); ok(y && y.S.k.on === null && y.S.dis.length, '舊狀態行'); E.pass(y.S); ok(L.dec(L.enc('q', 1, y.S)), '舊局過旬'); }); }
 /* 3 壞掉的狀態行 */
-{ const x = L.enc('ab3', 5, E.found(U(), 3)); ok(!L.dec(x.replace('守望門', '守望们')), '改一字要擋'); ok(!L.dec(x.slice(0, -9)), '截斷要擋'); ok(!L.dec('〔檔 abc〕'), '亂碼要擋'); ok(L.dec(x.replace('|1|8|', '|1|8|\n').replace(/\n/g, '')) !== null, '原樣可讀');
+{ const x = L.enc('ab3', 5, E.found(U(), 3)); ok(!L.dec(x.replace('守望門', '守望们')), '改一字要擋'); ok(!L.dec(x.slice(0, -9)), '截斷要擋'); ok(!L.dec('〔檔 abc〕'), '亂碼要擋'); ok(L.dec(x.replace('|2|8|', '|2|8|\n').replace(/\n/g, '')) !== null, '原樣可讀');
   const U2 = U({ name: L.clean('林|遠;舟〕', 6), sect: L.clean('<b>守望', 8) }); ok(L.dec(L.enc('a', 1, E.found(U2, 1))), '特殊字元'); }
 /* 4 讀回覆：M0 的 10 則真實 DS 回覆 */
 if (fs.existsSync(__dirname + '/m0_replies.json')) JSON.parse(fs.readFileSync(__dirname + '/m0_replies.json')).forEach((t, i) => { for (const v of [t, t.replace(/\n+/g, '\n')]) { const r = L.reply(v); ok(r.ok && r.opts.length === 3 && r.body.length > 500 && r.body.indexOf('【') < 0, 'M0 回覆 ' + (i + 1)); } });
 { let r = L.reply('【記】地點=甲｜在場=石礪、阿綾 【記】心情 石礪=＋1 【記】心情 阿綾=-9 【選】1. 走｜留 【文】 內文'); ok(r.ok && r.mood.length === 2 && r.opts[0] === '走' && r.body === '內文', '擠在同一行'); r = L.reply('【记】地点=山门｜在场=石砺、阿绫\n【记】心情 石砺=+1\n【记】见到珠子=马青\n【选】走｜留｜看\n【文】\n正文'); ok(r.ok && r.at.join() === '石礪,阿綾' && r.mood[0][0] === '石礪' && r.saw[0] === '馬青', '簡體回覆 ' + JSON.stringify(r)); r = L.reply('只有正文'); ok(!r.ok && r.body === '只有正文', '完全沒格式'); r = L.reply('【記】地點=甲｜在場=無\n【選】一｜二｜三\n正文忘了標'); ok(r.ok && r.body === '正文忘了標' && !r.at.length, '漏寫【文】');
   const S = E.found(U(), 9); E.applyRec(S, { mood: [['石礪', -1], ['石礪', -1], ['路人', 1]], saw: ['阿綾', '林遠舟', '無'] }); ok(S.dis[0].mood === -1 && S.know.join() === '阿綾', '記錄上限'); }
+/* 5 二十二年：親自過旬＋閉關。每一步都檢查範圍、狀態行往返、壞事有來由、重建後結果相同 */
+const RT = (S, w) => { const l = L.enc('q', 7, S), y = L.dec(l); maxLen = Math.max(maxLen, l.length); ok(y && L.enc('q', 7, y.S) === l, '往返 ' + w + ' ' + l); return y && y.S; };
+function chk(S, w) { ok([S.g, S.f, S.w, S.fame, S.ex].every(v => Number.isInteger(v) && v >= 0) && S.g <= 9999 && S.dis.length <= 6 && S.el.length <= 4 && S.b.every(b => b >= 0 && b <= 3), '範圍 ' + w + JSON.stringify([S.g, S.f, S.w, S.fame, S.ex, S.b])); S.dis.concat(S.el).forEach(x => ok(x.lv >= 1 && x.lv <= 21 && x.xp >= 0 && x.xp <= 10000 && x.mood >= -5 && x.mood <= 5 && x.inj <= 9 && Number.isInteger(x.xp), '人 ' + w + JSON.stringify(x))); const ids = S.dis.concat(S.el).map(x => x.id); ok(new Set(ids).size === ids.length, '重複的人'); }
+function life(seed, o) {
+  const S = E.found(U({ way: o.way || 0, place: seed % 5, dis: [seed % 4, (seed + 1) % 4] }), seed * 104729 + 5), R = { ex: 1, live: 0, clo: 0, mon: 0, force: 0, knock: 0, leave: 0, dead: 0, us: 0, heart: 0, elder: 0, hun: 0, bad: 0, unk: 0, lv: {}, g: {}, st: {}, tops: [] }, mark = [36, 72, 108, 432, 792]; let q = 0;
+  const post = say => { ok(!/undefined|NaN|null|\{n\}/.test(say), '文字 ' + say); maxSay = Math.max(maxSay, say.length); const m = L.msg({ aid: 'ab3', n: 1, S, say, at: S.dis.map(x => x.id).slice(0, 5), text: '我把這旬過完。' }); maxMsg = Math.max(maxMsg, m.length); };
+  while (S.t < 792) {
+    const ph = S.t < 116 ? 0 : S.t < 440 ? 1 : 2, need = o.min ? 1 : Math.max(1, Math.round([3.6, 2.5, 2.9][ph] * (o.k || 1) + E.rnd(S) * 2 - 1));
+    for (let i = 0; i < need || S.t < E.T0 + 9 || S.m.inj; i++) {
+      bot(S); for (const x of S.dis.slice()) if (!E.elderNo(S, x.id) && x.lv < 13 && S.dis.length > 4) { E.elder(S, x.id); R.elder++; }
+      if (S.why.length && !S.m.inj) S.m.job = 'q'; const g = S.g, f = S.f, z = o.re ? RT(S, '過旬') : 0, r = E.pass(S); if (z) { const a = E.pass(z); ok(a.say === r.say, '重建後過旬不同\n' + a.say + '\n' + r.say); }
+      ok(S.g === Math.min(9999, g + r.sum.gi - r.sum.go), '帳 ' + g + JSON.stringify(r.sum) + S.g); post(r.say); chk(S, '旬'); R.live++; R.ex += 1.5; R.hun += S.hungry > 0; if (i % 3 === 0 && !S.m.inj && ph) { E.act(S, 'me', 'fight', Math.max(1, S.m.lv - 2), '甲'); }
+      if (S.t > 900) break;
+    }
+    if (S.pj < 0) for (const i of [0, 3, 1, 5, 4, 2]) if (S.b[i] <= S.stage && S.b[i] < 3 && S.g > D.B[i].cost[S.b[i]] + 60) { E.build(S, i); break; }
+    const dp = E.deps(S).sort((a, b) => b.mood - a.mood || a.id - b.id), mx = E.closeMax(S), ops = [1, 3, 6, 12, 24].filter(v => v <= mx && v >= E.br(S)), m = o.min ? ops[ops.length - 1] : ops.filter(v => v <= Math.max(1, E.exMon(S), E.br(S))).pop() || ops[0], dep = dp.length ? (o.dep == null ? dp[Math.floor(E.rnd(S) * dp.length)] : dp.find(x => D.p(x.id).tr === o.dep) || dp[0]).id : -1;
+    if (S.m.lv % 3 === 0 && S.m.xp >= 10000 && !S.gate && !o.min) continue;
+    E.risks(S, m); const names = S.dis.concat(S.el).length, r0 = E.closeStart(S, m, dep, o.pol == null ? seed % 3 : o.pol); ok(!r0.err, '閉關 ' + r0.err); R.clo++; R.ex += 2; let how;
+    for (;;) { let z = o.re ? RT(S, '閉關') : 0; how = E.closeRun(S); if (z) { E.closeRun(z); ok(L.enc('q', 7, z) === L.enc('q', 7, S), '重建後閉關不同'); } if (how !== 'knock') break; R.knock++; const I = E.knockInfo(S); ok(I && I.x && I.by && !/undefined|NaN/.test(JSON.stringify(I)), '敲門 ' + JSON.stringify(I)); RT(S, '敲門'); if (E.knockAns(S, E.rnd(S) < .35)) break; }
+    if (how === 'force') R.force++; const e = E.closeEnd(S, how, ''); R.mon += e.done; post(e.say); chk(S, '出關'); RT(S, '出關');
+    e.ev.forEach(v => { if (v[0] < 3) { const badOne = /走了|死了|戰死|攻破|動了刀|倒下|起火|叛|不見了|捲|搶珠|自立/.test(v[1]); if (badOne) { R.bad++; ok(/原因|不明|病/.test(v[1]), '沒有來由 ' + v[1]); if (/不明/.test(v[1])) R.unk++; } if (/走了|離開門派/.test(v[1])) R.leave++; if (/死/.test(v[1])) R.dead++; } if (/自立門戶|半夜走了|底細|夜裡殺|夜裡刺|搶珠/.test(v[1])) R.heart++; });
+    if (e.us) { R.us++; for (let i = 0; S.us >= 0; i++) { const u = E.usDo(S, i > 5 ? 'yield' : ['talk', 'duel', 'side'][Math.floor(E.rnd(S) * 3)], '新門'); post(u.say); RT(S, '奪權'); chk(S, '奪權'); } }
+    mark.forEach(k => { if (S.t >= k && !(k in R.lv)) { R.lv[k] = S.m.lv; R.g[k] = S.g; R.st[k] = S.stage; } });
+  }
+  R.top = Math.max(0, ...S.dis.concat(S.el).map(x => x.lv)); R.n = S.dis.length; R.fame = S.fame; R.b = S.b.reduce((a, b) => a + b, 0); return R;
+}
+KM = 'r'; for (let k = 0; k < 60; k++) life(k + 1, { re: 1, way: k % 2 });
+{ const S = E.found(U(), 12), z = L.dec(L.enc('q', 1, S)).S; ok(E.closeNo(S) !== '', '前三個月不能閉關'); let c = 0; for (let i = 0; i < 4000; i++) { S.sd = i * 7919 + 1; c += E.heart(S, i % 14) > 0; } ok(c > 560 && c < 800, '私心比例 ' + c / 4000);
+  const kid = Array.from({ length: 200 }, (_, i) => 100 + i).find(i => D.p(i).age < 16); S.dis.push(E.mk(S, kid)); ok(E.canJob(S, kid, 'e') === '年紀還小' && /未成年/.test(L.person(S, kid)), '孩子不接鏢'); S.t += 36 * 8; ok(E.kid(S, kid) && /情同親人/.test(L.person(S, kid)) && E.age(S, kid) === D.p(kid).age + 8, '長大後標記還在'); }
 console.log(`檢查 ${n} 項，失敗 ${bad}。狀態行最長 ${maxLen} 字，裁定最長 ${maxSay}，整則最長 ${maxMsg}`);
 /* 平衡：node test/engine.test.js sim */
 if (process.argv[2] === 'sim') for (const m of ['x', 'n', 'r', 'a', 'b']) for (const [place, way] of [[1, 0], [1, 1], [2, 0], [3, 1]]) {
   KM = m; const R = [], ev = {}; for (let k = 0; k < 400; k++) { const S = E.found(U({ place, way, dis: [k % 4, (k + 1 + (k >> 2) % 3) % 4] }), k * 104729 + 5), r = { a: 99, b: 99, hun: 0, neg: 0, min: 999 }; for (let t = 1; t <= 36; t++) { bot(S); E.pass(S); if (t > 12 && t % 6 === 0) E.act(S, 'me', 'fight', 4, 'x'); if (S.stage >= 1) r.a = Math.min(r.a, t); if (S.stage >= 2) r.b = Math.min(r.b, t); r.hun += S.hungry > 0; r.min = Math.min(r.min, S.g); } r.g = S.g; r.f = S.f; r.fame = S.fame; r.d = S.dis.length; r.kx = m === 'x' ? 0 : S.k.dn.length; r.gone = S.gone.length; r.md = S.dis.reduce((a, x) => a + x.mood, 0) / (S.dis.length || 1); if (m !== 'x') S.k.dn.forEach(i => ev[i] = (ev[i] || 0) + 1); R.push(r); }
   const q = (k, p) => +R.map(r => r[k]).sort((a, b) => a - b)[Math.floor(R.length * p)].toFixed(1);
   console.log({ x: '無口信', n: '都不答', r: '隨機答', a: '全選A', b: '全選B' }[m], D.PLACE[place].n.slice(0, 4), D.WAY[way], '立足', q('a', .2), q('a', .5), q('a', .8), '小有', q('b', .2), q('b', .5), q('b', .8), '銀', q('g', .5), '最低', q('min', .2), '名望', q('fame', .5), '弟子', q('d', .5), '心情', q('md', .5), '斷糧', q('hun', .8), '口信', q('kx', .1), q('kx', .5), q('kx', .9)); if (m === 'r' && place === 3) console.log(D.KX.map(e => e.n + ' ' + Math.round((ev[e.i] || 0) / 4) + '%').join('、'));
+}
+if (process.argv[2] === 'life') for (const [nm, o] of [['魂穿一般', {}], ['身穿一般', { way: 1 }], ['多過日常', { k: 1.5 }], ['好勝＋擴張', { dep: 1, pol: 1 }], ['沉穩＋低調', { dep: 0, pol: 2 }], ['精明＋守成', { dep: 3, pol: 0 }], ['出關一旬就再閉', { min: 1 }]]) {
+  const R = []; for (let k = 0; k < 400; k++) R.push(life(k + 1, o)); const q = f => { const a = R.map(f).sort((x, y) => x - y); return [.1, .5, .9].map(p => Math.round(a[Math.floor(a.length * p)])).join('/'); }, av = f => (R.reduce((a, r) => a + f(r), 0) / R.length).toFixed(1);
+  console.log(nm, '境界 1年', q(r => r.lv[36]), '3年', q(r => r.lv[108]), '12年', q(r => r.lv[432]), '22年', q(r => r.lv[792]), '｜來回', q(r => r.ex), '親自', q(r => r.live), '閉關', q(r => r.clo), '月', q(r => r.mon));
+  console.log('   強制', q(r => r.force), '敲門', q(r => r.knock), '走', q(r => r.leave), '死', q(r => r.dead), '私心發作 平均', av(r => r.heart), '零次', av(r => r.heart === 0 ? 100 : 0) + '%', '奪權 平均', av(r => r.us), '長老', q(r => r.elder), '壞事', q(r => r.bad), '不明', q(r => r.unk), '最高門人', q(r => r.top), '人數', q(r => r.n));
+  console.log('   銀 1/3/12/22年', [36, 108, 432, 792].map(k => q(r => r.g[k])).join('　'), '階段', [36, 72, 108, 432].map(k => q(r => r.st[k])).join('　'), '名望', q(r => r.fame), '建築級數', q(r => r.b), '斷糧旬', q(r => r.hun));
 }
 process.exit(bad ? 1 : 0);

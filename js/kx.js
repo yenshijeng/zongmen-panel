@@ -86,6 +86,6 @@
   D.KX.forEach(function (e, i) {
     e.i = i; if (!e.ok) e.ok = function () { return true; };
     if (!e.b) e.b = e.night ? [] : but(e.a.concat(e.who == null ? [] : [e.who]));
-    if (e.who != null) e.when = D.P[e.who].n + '在門裡' + (e.when ? '，' + e.when : '');
+    if (e.who != null) e.when = D.p(e.who).n + '在門裡' + (e.when ? '，' + e.when : '');
   });
 })(typeof window === 'undefined' ? globalThis : window);
