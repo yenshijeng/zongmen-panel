@@ -47,7 +47,7 @@ with sync_playwright() as p:
     A=f.evaluate(line);pas(pg,f);B=f.evaluate(line);r1=pg.evaluate('SENT[SENT.length-1].split("【裁定】")[1].split("【目前】")[0]');pas(pg,f);pg.evaluate('LIST=LIST.slice(0,-4);rend()')
     pg.wait_for_timeout(4500);ok(f.evaluate(line)==A,'回溯兩回合退回');pas(pg,f);r2=pg.evaluate('SENT[SENT.length-1].split("【裁定】")[1].split("【目前】")[0]');ok(r1==r2 and f.evaluate(line)==B,'回溯後結果相同')
     # 重說
-    pg.evaluate("LIST[LIST.length-1].t='【記】地點=甲｜在場=阿綾\\n【記】心情 阿綾=-1\\n【記】見到珠子=阿綾\\n【選】甲｜乙｜丙\\n【文】\\n換了一版';rend()");pg.wait_for_timeout(3500);ok(f.evaluate(G+".know.join()")=='阿綾' and '阿綾' in f.inner_text('#pearl'),'重說後照新回覆')
+    pg.evaluate("LIST[LIST.length-1].t='【記】地點=甲｜在場=阿綾\\n【記】心情 阿綾=-1\\n【記】見到珠子=阿綾\\n【選】甲｜乙｜丙\\n【文】\\n換了一版';rend()");pg.wait_for_timeout(3500);ok(f.evaluate(G+".sus.map(x=>x[0]).join()")=='阿綾' and '阿綾' in f.inner_text('#pearl'),'重說後照新回覆')
     # 口信：掛著時訊息會提、答覆入帳、回溯後可以重答且同答案同結果、不答有後果
     def setk():f.evaluate("(()=>{var s=ZMT.V.s;s.k.on={i:8,a:1,b:0};s.g=50;s.w=Math.max(s.w,3);document.querySelector('[data-job=me]').dispatchEvent(new Event('change',{bubbles:true}))})()")
     setk();ok(f.is_visible('#kxBar') and f.locator('.visit [data-a=kx]').count()>=1,'口信出現');say(pg,f,'我先問清楚是誰欠的');ok('還沒答覆' in pg.evaluate('SENT[SENT.length-1]') and f.is_visible('#kxBar'),'聊天時口信還在');K0=f.evaluate(line)

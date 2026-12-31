@@ -3,7 +3,7 @@
   var D = G.ZMD, E = G.ZME, X = E.$, ri = X.ri, hit = X.hit, pick = X.pick, cl = X.cl, CN = ['一', '二', '三', '四', '五'];
   var N = function (S, id) { return E.nameOf(S, id); }, big = function (lv) { return Math.floor((lv - 1) / 3); }, all = function (S) { return S.dis.concat(S.el); };
   var home = function (S) { return all(S).filter(function (x) { return !x.back; }); }, adult = function (S) { return function (x) { return E.age(S, x.id) >= 16; }; };
-  function mix(a, b, c) { var h = (a ^ Math.imul(b + 7, 2654435761) ^ Math.imul(c + 3, 1597334677)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d) >>> 0; h ^= h >>> 12; h = Math.imul(h, 0x297a2d39) >>> 0; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
+  var mix = E.mix;
   /* 私心：0 沒有 1 想出頭 2 貪財 3 另有主子 4 記著舊仇 5 惦記珠子。由這局的底與編號算出，不寫進存檔，也不告訴 AI */
   E.heart = function (S, id) { return mix(S.sd, id, 1) < 0.17 ? 1 + Math.floor(mix(S.sd, id, 2) * 5) : 0; };
   E.life = function (S, x) { var b = big(x.lv); return 62 + Math.floor(mix(S.sd, x.id, 3) * 27) + (b >= 6 ? 60 : b >= 5 ? 30 : b >= 4 ? 10 : 0) - 2 * (x.sc || 0); };
@@ -26,7 +26,7 @@
     var r = ''; all(S).forEach(function (x) {
       if (x.back || E.age(S, x.id) < 18 || S.t - x.j < 36 || !E.who(S, x.id)) return; var h = E.heart(S, x.id), n = N(S, x.id), v;
       if (!h) { if (hit(S, 0.003 * mon)) bigs.push(sign(S, x)); return; }
-      if (x.st < 3) { if (hit(S, 0.034 * mon * (x.mood >= 3 ? 0.5 : 1) * (closed ? 1.4 : 1))) { x.st++; if (x.st < 3) bigs.push(sign(S, x)); } return; }
+      if (x.st < 3) { if (hit(S, 0.034 * mon * (x.mood >= 3 ? 0.7 : 1) * [1, 1, 0.7, 0.45][E.bst(x)] * (closed ? 1.4 : 1))) { x.st++; if (x.st < 3) bigs.push(sign(S, x)); } return; }
       if (h === 1) {                                             /* 想出頭：代掌門時不交還（見 closeEnd）；等太久就帶人走 */
         if (S.cl && S.cl.dep === x.id || !hit(S, 0.03 * mon)) return; var f = S.dis.filter(function (y) { return y !== x && y.mood < 0 && !y.back; })[0]; E.drop(S, x.id); if (f) E.drop(S, f.id);
         bigs.unshift(n + '帶著' + (f ? N(S, f.id) : '兩名雜役') + '下山，自立門戶去了' + blame(S, x.id, 5, true)); if (!f) S.w = Math.max(0, S.w - 2); hi.push(n + '自立門戶');
@@ -80,11 +80,12 @@
     var put = function (p, s, h) { ev.push([p, s, S.t, h || '']); }, name = function (x) { return N(S, x.id); };
     for (i = 0; i < 3; i++) {
       S.t++; all(S).forEach(function (x) { if (x.back) x.back--; if (x.inj > 0) { x.inj--; if (!x.inj && x.job === 'r') x.job = 'x'; } }); X.tickQ(S, tmp, say);
+      E.metTick(S, tmp); E.susTick(S);
       if (E.month(S.t) === 0 && S.t % 3 === 0) { var y0 = tmp.length; E.newYear(S, tmp, hi, say); for (; tmp.length > y0;) put(0, tmp.shift(), hi.pop()); }
       if (E.pearl(S.t) > E.pearl(S.t - 1)) put(4, '珠子進入「' + D.PEARL[E.pearl(S.t)] + '」：' + D.PEARL_NOTE[E.pearl(S.t)], '珠子進入「' + D.PEARL[E.pearl(S.t)] + '」');
     }
     tmp.forEach(function (s) { put(6, s); }); say.forEach(function (s) { put(7, s); }); tmp = []; hi = [];
-    C.done++;
+    C.done++; E.fade(S);
     /* 門主練功 */
     var c = D.COST[big(m.lv)], full = S.ex >= c; S.ex = Math.max(0, S.ex - c);
     if (C.br > 0) { if (!--C.br) { m.lv++; m.xp = 0; S.gate = 0; S.stuck = 0; put(4, '門主衝關成功，跨入' + E.realm(m.lv), '門主跨入' + E.realm(m.lv)); } }
@@ -102,12 +103,12 @@
     /* 人心、來去 */
     S.dis.slice().forEach(function (x) {
       if (hit(S, 0.12)) x.mood = cl(x.mood + (C.dep === x.id ? 0 : C.dep >= 0 && D.p(C.dep).tr === 2 ? 1 : C.dep >= 0 && D.p(C.dep).tr === 1 && hit(S, 0.6) ? -1 : x.mood > 0 ? -1 : x.mood < 0 ? 1 : 0), -5, 5); if (C.done > 6 && hit(S, 0.05)) x.mood = cl(x.mood - 1, -5, 5);
-      if (x.back || x.id === C.dep) return; var k = 0.0045 * Dp[4] * (x.mood <= -4 ? 40 : x.mood < 0 ? 1.6 : x.mood >= 3 ? 0.3 : 1) * (S.hungry ? 3 : 1);
+      if (x.back || x.id === C.dep) return; var k = 0.0045 * Dp[4] * (x.mood <= -4 ? 40 : x.mood < 0 ? 1.6 : x.mood >= 3 ? 0.3 : 1) * (S.hungry ? 3 : 1) * [1, 0.85, 0.4, 0.08][E.bst(x)];
       if (adult(S)(x) && hit(S, k)) { a = S.hungry ? 3 : x.mood <= -2 ? 0 : pick(S, [1, 2, 4]); E.drop(S, x.id); put(1, name(x) + '走了' + blame(S, x.id, a, x.mood <= -4 || hit(S, 0.65)), name(x) + '離開門派'); }
       else if (adult(S)(x) && hit(S, 0.0012 * Po.r)) { a = x.sc > 1 ? 13 : pick(S, [12, 14]); E.drop(S, x.id); put(0, name(x) + '死了；原因是' + D.WHY[a], name(x) + '身故'); }
     });
     if (hit(S, 0.05 * Dp[2] * Po.j * (1 + S.b[5] * 0.2) * (S.dis.length < 3 ? 3 : 1))) {
-      if (S.dis.length < 6) { var po = D.P.map(function (_, i) { return i; }).filter(function (i) { return !E.who(S, i) && S.gone.indexOf(i) < 0 && D.P[i].lv <= 5 + S.stage * 2; }), id = po.length && hit(S, 0.5) ? pick(S, po) : E.newId(S), Q = D.p(id); S.dis.push(E.mk(S, id)); put(3, '收了一個新人' + Q.n + '（' + Q.sex + '，' + E.age(S, id) + ' 歲，' + Q.from + '）', Q.n + '入門'); }
+      if (S.dis.length < 6) { var id = E.newId(S), Q = D.p(id); S.dis.push(E.mk(S, id)); put(3, '收了一個新人' + Q.n + '（' + Q.sex + '，' + E.age(S, id) + ' 歲，' + Q.from + '）', Q.n + '入門'); }
       else if (S.w < E.cap(S)) { S.w++; put(7, '多了一名雜役'); }
     } else if (S.w < E.cap(S) && S.f > eat * 2 && hit(S, 0.12)) S.w++;
     var r = E.plot(S, 1, tmp, hi, true); hi.reverse(); tmp.forEach(function (s, i) { put(hi.length && i < hi.length ? 1 : 6, s, hi[i]); }); if (r) return { stop: 'force' };
@@ -153,13 +154,13 @@
   /* 答門外的人。out＝出關。回傳要不要結束閉關 */
   E.knockAns = function (S, out) {
     var C = S.cl, q = C.pend, x = q.id >= 0 ? E.who(S, q.id) : null, d = C.dep >= 0 ? E.who(S, C.dep) : null, n = x ? N(S, q.id) : '', m = q.b >= 0 ? N(S, q.b) : '', v, put = function (p, s, h) { C.ev.push([p, s, S.t, h || '']); }; C.pend = null;
-    if (q.k === 'a') { X.moodBy(S, q.id, out ? 2 : -1); put(out ? 2 : 6, out ? n + '在石門外求見，門主為此出關，話還沒說' : n + '求見，門主沒有出來'); }
+    if (q.k === 'a') { X.moodBy(S, q.id, out ? 2 : -1); if (out) { E.bondUp(S, x, 1); E.share(S, q.id); } put(out ? 2 : 6, out ? n + '在石門外求見，門主為此出關，話還沒說' : n + '求見，門主沒有出來'); }
     else if (q.k === 'b') {
       if (out) put(2, '有人下戰帖，是' + E.realm(q.lv) + '的人，門主為此出關，還沒有交手'); else if (!d) { S.fame = Math.max(0, S.fame - 4); put(2, '有人下戰帖，門裡沒有人應戰，名望受損'); }
       else if (hit(S, E.fightP(S, C.dep, q.lv))) { S.fame += 4; S.win = 1; put(2, N(S, C.dep) + '代門主應戰，打贏了' + E.realm(q.lv) + '的對手', N(S, C.dep) + '代門主應戰得勝'); } else { S.fame = Math.max(0, S.fame - 4); X.hurt(S, d, 2, 4); put(2, N(S, C.dep) + '代門主應戰，輸給' + E.realm(q.lv) + '的對手，' + X.HW(d.inj)); }
     } else if (q.k === 'c') { if (out) { S.g += 30; put(2, '庫房空了，門主出關借到銀兩 30'); } else { v = Math.min(2, S.w); S.w -= v; S.dis.forEach(function (y) { X.moodBy(S, y.id, -1); }); put(2, '庫房空了，' + v + ' 名雜役離開，門主沒有出面'); } }
     else if (q.k === 'd') {
-      if (out) { v = Math.min(15, S.g); S.g -= v; x.inj = 3; x.job = 'r'; X.moodBy(S, q.id, 2); put(2, n + '病重，門主出關運功，人保住了，要養 3 旬'); }
+      if (out) { v = Math.min(15, S.g); S.g -= v; x.inj = 3; x.job = 'r'; X.moodBy(S, q.id, 2); E.bondUp(S, x, 2); E.share(S, q.id); put(2, n + '病重，門主出關運功，人保住了，要養 3 旬'); }
       else if (hit(S, S.b[3] ? 0.1 : 0.3)) { E.drop(S, q.id); S.dis.forEach(function (y) { X.moodBy(S, y.id, -1); }); put(0, n + '病死了，臨走前一直在等門主', n + '病故'); } else { x.inj = 5; x.job = 'r'; X.moodBy(S, q.id, -2); put(2, n + '大病一場，撐過來了，門主沒有去看' + X.pron(q.id)); }
     } else if (q.k === 'e') { if (out) { S.ex = Math.min(360, S.ex + 12); S.fame += 2; put(2, '一位路過的前輩指名要見門主，門主為此出關，人還在山門外'); } else put(6, '有位前輩來訪，等到天黑走了'); }
     else { v = out ? 1 : -1; X.moodBy(S, q.id, v); X.moodBy(S, q.b, v); put(out ? 2 : 6, n + '和' + m + '鬧翻，' + (out ? '門主出關評理，兩人都等著聽' : '門主沒有出面')); }
@@ -169,26 +170,26 @@
   E.closeRun = function (S) { while (S.cl.done < S.cl.mo) { var r = month(S); if (r) return r.stop; } return 'done'; };
   /* 出關：整理這段日子，算出給 AI 的裁定 */
   E.closeEnd = function (S, how, word) {
-    var C = S.cl, ev = C.ev, d = C.dep, x = d >= 0 ? E.who(S, d) : null, us = false; S.cl = null;
+    var C = S.cl, ev = C.ev, d = C.dep, x = d >= 0 ? E.who(S, d) : null, us = false; S.cl = null; S.hp = 2; S.tog = 0; if (!S.hid) S.hid = 2; S.dis.concat(S.el).forEach(function (y) { y.bw = 0; });
     if (C.br > 0) { S.m.xp = Math.max(0, S.m.xp - 3300); S.m.inj = Math.max(S.m.inj, 3); S.m.job = 'r'; ev.push([2, '門主衝關到一半被打斷，氣血逆行，要養 ' + S.m.inj + ' 旬', S.t, '門主衝關被打斷']); if (S.m.xp < 10000) { S.gate = 1; } }
     if (x) {
       S.dep = { id: d, n: S.dep.id === d ? S.dep.n + 1 : 1 }; x.pr = Math.min(9, x.pr + 1); var h = E.heart(S, d) === 1 && x.st >= 2, t = D.p(d).tr;
-      var pu = h ? 0.75 : (t === 1 || t === 3) && x.mood <= 1 && x.pr >= 2 ? (0.03 + (x.mood < 0 ? 0.06 : 0) + (x.mood <= -2 ? 0.16 : 0)) * (C.done >= 6 ? 1.6 : 1) : 0;
+      var pu = h ? 0.75 : (t === 1 || t === 3) && x.mood <= 1 && x.pr >= 2 && E.bst(x) < 3 ? (0.03 + (x.mood < 0 ? 0.06 : 0) + (x.mood <= -2 ? 0.16 : 0)) * (C.done >= 6 ? 1.6 : 1) : 0;
       if (how !== 'force' && C.done >= 3 && !x.inj && hit(S, pu)) { us = h ? '早就想自己當掌門' : '認定這段日子是自己撐過來的'; S.us = d; }
     }
     ev.sort(function (a, b) { return a[0] - b[0]; }); var top = ev.filter(function (e) { return e[0] <= 4; }).slice(0, 5); if (!top.length) top = ev.slice(0, 1); var rest = ev.filter(function (e) { return top.indexOf(e) < 0; });
     var s = '門主閉關 ' + C.done + ' 個月出關' + (how === 'done' ? '' : how === 'force' ? '，是被大事叫出來的，原本要閉 ' + C.mo + ' 個月' : '，為了門外的事提早出來') + '。現在是' + E.date(S.t) + '。' + (d >= 0 ? '這段日子代掌門的是' + N(S, d) + '（' + D.TR[D.p(d).tr] + '），方針是' + D.POL[C.pol].n + '。' : '這段日子沒有託付給誰。') + (word ? '門主閉關前交代過一句：「' + word + '」。' : '');
     s += (top.length ? '這幾件都要讓門主在這一段裡知道，由在場的人說出口：' : '重點演：') + (top.length ? top.map(function (e, i) { return CN[i] + '、' + (C.done > 1 && !/現在|還沒交手|還沒有交手|還沒說|還在山門外|等著聽|剛撲滅/.test(e[1]) ? E.xun(e[2]).replace(/[上中下]旬/, '') + '，' : '') + e[1] + '。'; }).join('') : '門裡平靜無事。'); if (us) s += '最後演：' + N(S, d) + '不肯交還掌門之位，' + X.pron(d) + us + '，當著眾人的面把話說出來，門主還沒有回應，演到' + X.pron(d) + '說完為止，不要演出結果。';
     if (rest.length) { var q = [], len = 0; rest.forEach(function (e) { if (q.length < 8 && len < 200) { q.push(e[1]); len += e[1].length; } }); s += '其他一句帶過：' + q.join('；') + '。'; }
-    s += '門主現在是' + E.realm(S.m.lv) + '。帳面：銀兩從 ' + C.g0 + ' 變成 ' + S.g + '，糧食從 ' + C.f0 + ' 變成 ' + S.f + '，都已算好。';
+    s += '門主現在是' + E.realm(S.m.lv) + '。帳面：銀兩從 ' + C.g0 + ' 變成 ' + S.g + '，糧食從 ' + C.f0 + ' 變成 ' + S.f + '，都已算好。珠子收在石室裡，沒有人看見。';
     var gone = ev.filter(function (e) { return e[0] < 2; }).length ? S.gone.slice(-3).map(function (i) { return D.p(i).n; }) : []; if (gone.length) s += '已經不在門裡的人：' + gone.join('、') + '，本人不能出場，但要有人說起。';
     ev.sort(function (a, b) { return a[2] - b[2]; }); return { say: s, ev: ev, us: !!us, done: C.done, mo: C.mo };
   };
 
   /* ================= 代掌門不肯交還 ================= */
   E.usInfo = function (S) {
-    var id = S.us, x = E.who(S, id), o = S.dis.concat(S.el).filter(function (y) { return y.id !== id; }), av = o.length ? o.reduce(function (a, y) { return a + y.mood; }, 0) / o.length : 0;
-    return { id: id, talk: cl(0.4 + x.mood * 0.08 + (D.p(id).tr === 3 ? 0.1 : 0), 0.1, 0.85), duel: cl(0.5 + (S.m.lv - x.lv) * 0.15 - (S.m.inj ? 0.2 : 0), 0.05, 0.95), side: cl(0.5 + av * 0.14, 0.1, 0.92), go: o.filter(function (y) { return y.mood >= 1; }).map(function (y) { return y.id; }) };
+    var id = S.us, x = E.who(S, id), o = S.dis.concat(S.el).filter(function (y) { return y.id !== id; }), av = o.length ? o.reduce(function (a, y) { return a + y.mood + E.bst(y) * 0.8; }, 0) / o.length : 0;
+    return { id: id, talk: cl(0.4 + x.mood * 0.08 + E.bst(x) * 0.08 + (D.p(id).tr === 3 ? 0.1 : 0), 0.1, 0.85), duel: cl(0.5 + (S.m.lv - x.lv) * 0.15 - (S.m.inj ? 0.2 : 0), 0.05, 0.95), side: cl(0.5 + av * 0.14, 0.1, 0.92), go: o.filter(function (y) { return y.mood >= 1 || E.bst(y) >= 2; }).map(function (y) { return y.id; }) };
   };
   E.usDo = function (S, k, sect) {
     var I = E.usInfo(S), id = I.id, n = N(S, id), x = E.who(S, id), he = X.pron(id), ok, hi = ''; S.ux = 1;

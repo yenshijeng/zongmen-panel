@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # 清掉本機，從對話接回
     X=ev(f,line);seed=pg.evaluate('LIST');cx2=b.new_context();p2,f2=page(cx2,'m1',seed);p2.wait_for_timeout(1500);ok(ev(f2,line)==X,'清掉本機從對話接回');p2.close()
     # 舊版狀態行
-    old=__import__('json').load(open(repo+'/test/old_line.json'))[0];cx3=b.new_context();p3,f3=page(cx3,'m9',[{'r':'a','t':'開場白'},{'r':'u','t':old+'\n【裁定】過旬。【目前】x\n【玩家】走'},{'r':'a','t':'【記】地點=甲｜在場=無\n【選】甲｜乙｜丙\n【文】\n舊局。'}]);p3.wait_for_timeout(1500);ok(ev(f3,"ZMT.V.s.v")==2 and ev(f3,"ZMT.V.s.dis.length")>0,'舊存檔讀得進來');pas(p3,f3);ok('〔檔 K' in p3.evaluate(SENT) and '|2|' in p3.evaluate(SENT)[:40],'舊局照常過旬');p3.close()
+    old=__import__('json').load(open(repo+'/test/old_line.json'))[0];cx3=b.new_context();p3,f3=page(cx3,'m9',[{'r':'a','t':'開場白'},{'r':'u','t':old+'\n【裁定】過旬。【目前】x\n【玩家】走'},{'r':'a','t':'【記】地點=甲｜在場=無\n【選】甲｜乙｜丙\n【文】\n舊局。'}]);p3.wait_for_timeout(1500);ok(ev(f3,"ZMT.V.s.v")==3 and ev(f3,"ZMT.V.s.dis.length")>0,'舊存檔讀得進來');pas(p3,f3);ok('〔檔 K' in p3.evaluate(SENT) and '|3|' in p3.evaluate(SENT)[:40],'舊局照常過旬');p3.close()
     # 手機
     for nm,click in [('close','[data-a=close]')]:
         q,g=page(cx,'m1',seed,(390,844));q.wait_for_timeout(800);q.screenshot(path='/tmp/zm/m3_m_mid.png');ok(g.evaluate("document.documentElement.scrollWidth<=390"),'手機不橫捲');g.click(click);q.wait_for_timeout(200);q.screenshot(path='/tmp/zm/m3_m_close.png');bx=g.locator('.mb').bounding_box();ok(bx['x']>=0 and bx['x']+bx['width']<=390,'手機閉關視窗不超出');g.click('.mx');g.click('[data-t=right]');q.wait_for_timeout(200);q.screenshot(path='/tmp/zm/m3_m_ppl.png')

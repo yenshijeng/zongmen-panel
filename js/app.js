@@ -2,7 +2,7 @@
    對齊原理：每則送出的訊息都帶〔檔 存檔編號-回合|完整狀態〕。看畫面上最後一行就知道對話走到哪一回合，
    比本機舊＝玩家回溯了；比本機新或本機沒有＝用那一行重建。 */
 (function () {
-  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.7.1', cp = E.cp, $ = function (i) { return document.getElementById(i); };
+  var D = ZMD, E = ZME, L = ZML, ST = ZMStore, VER = '0.8.0', cp = E.cp, $ = function (i) { return document.getElementById(i); };
   var LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname), HOST = LOCAL ? location.origin : 'https://lunatalk.ai', EMB = parent !== window;
   var role = '', conv = '', where = null, V = null, msgs = [], last = null, busy = false, busyAt = 0, tab = 'mid', chain = Promise.resolve(), lost = false, canStore = true, line = null, CL = null, atSig = '', held = null, holdT = 0, clr = false, late = false, demo = !EMB, waitDraft = '';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -97,7 +97,7 @@
   /* ================= 送出 ================= */
   var homeIds = function (s) { return s.dis.concat(s.el).filter(function (x) { return !x.back; }).map(function (x) { return x.id; }); };
   function present(s, text, say, all) {
-    var ids = homeIds(s), hot = ids.filter(function (id) { var n = D.p(id).n; return (say || '').indexOf(n) >= 0 || text.indexOf(n) >= 0 || (!all && last && last.at.indexOf(n) >= 0); });
+    if (Array.isArray(all)) return { at: all, others: [] }; var ids = homeIds(s), hot = ids.filter(function (id) { var n = D.p(id).n; return (say || '').indexOf(n) >= 0 || text.indexOf(n) >= 0 || (!all && last && last.at.indexOf(n) >= 0); });
     if (all) ids.forEach(function (id) { if (hot.indexOf(id) < 0) hot.push(id); });
     var names = D.P.map(function (p) { return p.n; }).concat(s.dis.concat(s.el).map(function (x) { return D.p(x.id).n; })), oth = all || !last ? [] : last.at.filter(function (n) { return names.indexOf(n) < 0 && n !== s.u.name && !/^(你|門主|玩家)$/.test(n); }).map(function (n) { return L.clean(n, 10); }).slice(0, 4);
     return { at: hot.slice(0, 5), others: oth };
@@ -127,7 +127,7 @@
   function talk(text) {
     text = String(text || '').trim(); if (!text) return toast('先寫下你要做什麼'); if (!ready()) return;
     var b = cp(V.s), saw = $('sawWho').value, say = notes();
-    if (saw && E.saw(V.s, saw)) { say += saw + '看見了你的珠子。'; V.log.push({ n: V.n + 1, t: V.s.t, k: 'p', s: saw + '看見了珠子' }); }
+    if (saw) { var gk = E.glimpse(V.s, saw); if (gk) { say += saw + (gk === 1 ? '看見門主身上有東西發光，起了疑心，還不知道是什麼。' : '又一次看見珠子發光，已經知道門主有這顆珠子。'); V.log.push({ n: V.n + 1, t: V.s.t, k: 'p', s: saw + (gk === 1 ? '看見珠子發光，起了疑心' : '又看見珠子，知情了') }); } }
     waitDraft = text; $('input').value = ''; go(b, say + CHAT, text);
   }
   var CHAT = '除了玩家這句話，沒有別的結果。日期不變，錢糧不變。';
@@ -166,11 +166,12 @@
     $('date').textContent = E.date(s.t); $('gold').innerHTML = '<b>' + s.g + '</b> 兩<small>' + E.moneyWord(s.g) + '</small>'; $('food').innerHTML = '<b>' + s.f + '</b> 糧<small>' + E.foodWord(s) + '<span>，每旬吃 ' + net + '</span></small>';
     /* 左：珠子、建築 */
     var pi = E.pearl(s.t), nx = E.pearlNext(s.t);
-    $('pearl').innerHTML = '<i class="orb o' + pi + '"></i><div><b>' + D.PEARL[pi] + '</b><span>' + D.PEARL_NOTE[pi] + '</span><span>' + (nx ? '再 ' + nx + ' 旬進入「' + D.PEARL[pi + 1] + '」' : '化形會在之後的版本開放') + '</span><span>知情：' + (s.know.length ? esc(s.know.join('、')) : '沒有人') + '</span></div>';
+    $('pearl').innerHTML = '<i class="orb o' + pi + '"></i><div><b>' + D.PEARL[pi] + '</b><span>' + D.PEARL_NOTE[pi] + '</span><span>' + (nx ? '再 ' + nx + ' 旬進入「' + D.PEARL[pi + 1] + '」' : '化形會在之後的版本開放') + '</span><span>知情：' + (s.know.length ? esc(s.know.join('、')) : '沒有人') + (s.sus.length ? '<br>起疑：' + esc(s.sus.map(function (x) { return x[0]; }).join('、')) : '') + '</span><button data-a="hid">' + (s.hid ? '在石室裡，取回貼身' : '貼身帶著，收進石室') + '</button></div>';
     $('blds').innerHTML = mapHtml(s);
     $('goal').innerHTML = goal(s);
     /* 右：門主與弟子 */
     var fj = document.activeElement && document.activeElement.getAttribute('data-job');
+    $('hp').innerHTML = '<span>心力 <b>' + '●'.repeat(s.hp) + '○'.repeat(2 - s.hp) + '</b></span><button data-a="met">見過的人' + (s.met.length ? '（' + s.met.length + '）' : '') + '</button>';
     $('ppl').innerHTML = person(s, 'me') + s.dis.concat(s.el).map(function (x) { return person(s, x.id); }).join('') + '<p class="dim">雜役 ' + s.w + '／' + E.cap(s) + ' 人。每三人抵一個工，平時種糧，冬天沒有收成。</p>';
     $('cand').hidden = !s.cand; if (s.cand) $('cand').innerHTML = (s.cand[0] === 'w' ? '' : faceB(+s.cand)) + '<p>' + esc(E.candText(s)) + '。</p><div class="row"><button class="gold" data-a="cy">收下</button><button data-a="cn">不收</button></div><small>過了這旬，人就走了</small>';
     var on = E.K(s).on, kb = s.cl ? '<b>閉關中</b>有人在石門外' : s.us >= 0 ? '<b>掌門之位</b>' + esc(D.p(s.us).n) + '不肯交還' : on ? '<b>有口信</b>' + esc(E.kxBy(s)) + '：' + esc(D.KX[on.i].n) : ''; $('kxBar').hidden = !kb; $('kxBar').innerHTML = kb;
@@ -183,8 +184,9 @@
   /* 整張立繪：img/pt/編號.webp */
   function mPt(id, head) {
     var P = D.p(id), s = S(), x = s && E.who(s, id);
-    if (id >= 100) return modal((head ? '<p class="gd">' + esc(head) + '</p>' : '') + '<h3>' + P.n + '<small>　' + E.realm(x ? x.lv : P.lv) + '</small></h3><p>' + esc([P.sex, E.age(s, id) + ' 歲', P.from, '用' + P.wp].join('，')) + '</p><p>' + esc(P.way) + '</p>');
-    modal('<img class="pt" src="img/pt/' + id + '.webp?v=' + VER + '" alt="' + P.n + '"><div class="ptx">' + (head ? '<p class="gd">' + esc(head) + '</p>' : '') + '<h3>' + P.n + '<small>' + E.realm(x ? x.lv : P.lv) + '</small></h3><p>' + esc([P.sex, (s ? E.age(s, id) : P.age) + ' 歲', P.from, '用' + P.wp].join('，')) + '</p><p>' + esc(P.way) + '</p></div>'); $('modal').className = 'ptm';
+    var td = x ? E.told(s, x) : [], tdh = td.length ? '<h4>說過的往事</h4>' + td.map(function (t) { return '<p>' + esc(t) + '。</p>'; }).join('') : '';
+    if (id >= 100) return modal((head ? '<p class="gd">' + esc(head) + '</p>' : '') + '<h3>' + P.n + '<small>　' + E.realm(x ? x.lv : P.lv) + '</small></h3><p>' + esc([P.sex, E.age(s, id) + ' 歲', P.from, '用' + P.wp].join('，')) + '</p><p>' + esc(P.way) + '</p>' + tdh);
+    modal('<img class="pt" src="img/pt/' + id + '.webp?v=' + VER + '" alt="' + P.n + '"><div class="ptx">' + (head ? '<p class="gd">' + esc(head) + '</p>' : '') + '<h3>' + P.n + '<small>' + E.realm(x ? x.lv : P.lv) + '</small></h3><p>' + esc([P.sex, (s ? E.age(s, id) : P.age) + ' 歲', P.from, '用' + P.wp].join('，')) + '</p><p>' + esc(P.way) + '</p>' + tdh + '</div>'); $('modal').className = 'ptm';
   }
   /* 山門圖：底圖＋建築牌＋這旬在場的人。小圖用名字最後一字，放大才寫全名 */
   function mapHtml(s) {
@@ -227,10 +229,10 @@
     if (x.back) st.push('<em class="t">在外，' + (x.back > 1 ? x.back + ' 旬後' : '下旬') + '回來</em>'); if (x.inj) st.push('<em class="r">休養，還要 ' + x.inj + ' 旬</em>');
     if (!me) st.push('<em class="' + (md <= -3 ? 'r' : '') + '">' + (md <= -4 ? '想離開' : md <= -2 ? '心裡有怨' : md < 2 ? '平常' : md < 4 ? '信服' : '死心塌地') + '</em>');
     if (x.lv % 3 === 0 && x.xp >= 10000) st.push('<em class="t">' + (me && s.gate ? '抓住契機了，閉關 ' + E.br(s) + ' 個月可以衝關' : '差一個契機') + '</em>');
-    if (me) st.push('<em>閱歷夠閉關 ' + E.exMon(s) + ' 個月</em>'); else { var yr = Math.floor((s.t - x.j) / 36); st.push('<em>' + D.TR[P.tr] + '</em>', '<em>' + ['資質普通', '資質好', '資質極好'][P.tl] + '</em>', '<em>入門' + (yr ? ' ' + yr + ' 年' : '不到一年') + '</em>'); if (x.pr) st.push('<em>代掌門 ' + x.pr + ' 次</em>'); }
+    if (me) st.push('<em>閱歷夠閉關 ' + E.exMon(s) + ' 個月</em>'); else { var yr = Math.floor((s.t - x.j) / 36); st.push('<em class="g">' + D.BOND[E.bst(x)] + '</em>','<em>' + D.TR[P.tr] + '</em>', '<em>' + ['資質普通', '資質好', '資質極好'][P.tl] + '</em>', '<em>入門' + (yr ? ' ' + yr + ' 年' : '不到一年') + '</em>'); if (x.pr) st.push('<em>代掌門 ' + x.pr + ' 次</em>'); }
     var js = Object.keys(D.JOB).filter(function (j) { return D.JOB[j].who.indexOf(me ? 'm' : 'd') >= 0; });
     return '<article class="pp' + (me ? '' : ' hv') + '">' + (me ? '' : faceB(id)) + '<header><b>' + esc(me ? s.u.name : P.n) + '</b>' + (me ? '<i>門主</i>' : el ? '<i>長老</i>' : '') + '<span>' + E.realm(x.lv) + '</span></header><p>' + esc([P.sex, E.age(s, id) + ' 歲', P.from, P.way, '用' + P.wp].filter(Boolean).join('，')) + '</p><div class="xp"><i style="width:' + Math.min(100, x.xp / 100) + '%"></i></div><div class="st">' + st.join('') + '</div>' +
-      (el ? '<small>不接差事。有長老在，弟子修煉較快，也可以代掌門。</small>' : '<label>這旬<select data-job="' + id + '"' + (x.back ? ' disabled' : '') + '>' + js.map(function (j) { var e = E.canJob(s, id, j); return '<option value="' + j + '"' + (x.job === j ? ' selected' : '') + (e && x.job !== j ? ' disabled' : '') + '>' + D.JOB[j].n + (e && x.job !== j ? '（' + e + '）' : '') + '</option>'; }).join('') + '</select></label><small>' + D.JOB[x.job].tip + '</small>') + (me ? '' : '<div class="pb">' + (el || E.elderNo(s, id) ? '' : '<button data-a="elder" data-i="' + id + '">升長老</button>') + '<button data-a="exp0" data-i="' + id + '">逐出</button></div>') + '</article>';
+      (el ? '<small>不接差事。有長老在，弟子修煉較快，也可以代掌門。</small>' : '<label>這旬<select data-job="' + id + '"' + (x.back ? ' disabled' : '') + '>' + js.map(function (j) { var e = E.canJob(s, id, j); return '<option value="' + j + '"' + (x.job === j ? ' selected' : '') + (e && x.job !== j ? ' disabled' : '') + '>' + D.JOB[j].n + (e && x.job !== j ? '（' + e + '）' : '') + '</option>'; }).join('') + '</select></label>' + (me && x.job === 'a' ? '<label>去哪裡<select id="goSel">' + D.GO.map(function (g, i) { return '<option value="' + i + '"' + (s.go === i ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' : '') + '<small>' + D.JOB[x.job].tip + '</small>') + (me ? '' : '<div class="pb"><button data-a="wi" data-i="' + id + '"' + (x.back ? ' disabled' : '') + '>陪伴</button>' + (el || E.elderNo(s, id) ? '' : '<button data-a="elder" data-i="' + id + '">升長老</button>') + '<button data-a="exp0" data-i="' + id + '">逐出</button></div>') + '</article>';
   }
   function saws(s) { var v = $('sawWho').value, a = s.dis.map(function (x) { return D.p(x.id).n; }).concat(last ? last.at : []).filter(function (n, i, z) { return z.indexOf(n) === i && n !== s.u.name && s.know.indexOf(L.clean(n, 6)) < 0; }); $('sawWho').innerHTML = '<option value="">沒有人看見珠子</option>' + a.map(function (n) { return '<option value="' + esc(L.clean(n, 6)) + '">' + esc(n) + '看見珠子</option>'; }).join(''); $('sawWho').value = a.map(function (n) { return L.clean(n, 6); }).indexOf(v) >= 0 ? v : ''; }
   var sig = '', whoIs = function (n) { var i = D.P.map(function (p) { return p.n; }).indexOf(n), s = S(); if (i >= 0 || !s) return i; i = s.dis.concat(s.el).filter(function (x) { return D.p(x.id).n === n; })[0]; return i ? i.id : -1; };
@@ -342,6 +344,26 @@
     go(b, pre + r.say + '日期不變。', { talk: '我把' + n + '叫到一旁，和' + X2(id) + '談。', duel: '「既然如此，手底下見。」我和' + n + '當眾比武。', side: '我看著在場的每一個人，問他們站哪一邊。', yield: '我把掌門令交給' + n + '，帶著願意走的人下山。' }[k], [r.say.split('。')[0]], true, r.hi ? [r.hi] : []); setTab('mid');
   }
   function doExpel(id) { if (!ready()) return; if (V.s.us >= 0) return mUs(); var n = D.p(id).n, b = cp(V.s), pre = notes(), r = E.expel(V.s, id); closeM(); go(b, pre + '門主決定把' + n + '逐出門派。' + r + '日期不變。', '我當著眾人的面，把' + n + '逐出門派。', [r], true, [n + '被逐出門派']); setTab('mid'); }
+  /* ---------- 陪伴、見過的人 ---------- */
+  function mWith(id) {
+    var s = S(), x = E.who(s, id), n = D.p(id).n; if (!x) return closeM();
+    modal('<h3>陪' + esc(n) + '</h3><div class="kq">' + faceB(id) + '<p>交情：' + D.BOND[E.bst(x)] + '。心力還有 ' + s.hp + ' 點，每旬 2 點，陪一次用 1 點。日期不變。</p></div><div class="ko">' + D.WITH.map(function (w, i) { var no = E.withNo(s, id, i); return '<button data-a="wd" data-i="' + id + '" data-k="' + i + '"' + (no ? ' disabled' : '') + '><b>' + w.n + '</b><small>' + w.tip + '</small>' + (no ? '<small class="r">' + no + '</small>' : '') + '</button>'; }).join('') + '</div>'); $('modal').className = 'kxm';
+  }
+  function doWith(id, w) {
+    if (!ready()) return; var b = cp(V.s), pre = notes(), r = E.with(V.s, id, w), n = D.p(id).n; if (r.err) return toast(r.err); closeM(); if (r.hi) r.hi = [r.hi];
+    go(b, pre + r.say + '日期不變，錢糧不變。', ['我把' + n + '叫到練武的地方，陪' + X2(id) + '練一會兒。', '我找' + n + '坐下來說說話。', '我找' + n + '一起下山走走。'][w], [r.log], [id], r.hi || []); setTab('mid');
+  }
+  function mMet() {
+    var s = S(), h = s.met.map(function (m) {
+      var id = m[0], P = D.p(id), M = E.meetOf(s, id), k = m[1], left = 36 - (s.t - m[2]), H = function (pay) { var no = E.helpNo(s, id, pay); return '<button data-a="help" data-i="' + id + '" data-k="' + (pay ? 1 : 0) + '"' + (no ? ' disabled' : '') + '><b>' + (pay ? '出 ' + M.g + ' 兩' : esc(P.gen && P.sex === '女' ? M.r[2].replace(/他/g, '她') : M.r[2])) + '</b><small>' + (pay ? '一定辦得成' : E.ACT[M.r[0]] + '，成算 ' + Math.round(E.helpP(s, id) * 100) + '%' + (M.r[0] === 'fight' ? '，輸了會受傷' : '')) + '</small>' + (no ? '<small class="r">' + no + '</small>' : '') + '</button>'; };
+      return '<div class="kq">' + faceB(id) + '<p><b>' + esc(P.n) + '</b>' + esc([P.sex, E.age(s, id) + ' 歲', P.from, E.realm(P.lv), P.way, '用' + P.wp].join('，')) + '<br>' + (k === 1 ? '在' + D.GO[M.go] + '見過一面。再去同一個地方，可能會知道' + X2(id) + '在煩什麼' : k === 2 ? '牽掛：' + esc(E.wantText(s, id)) : '願意入門，在等位子') + '。<small class="dim">再 ' + left + ' 旬不理會，' + X2(id) + '就會去別處</small></p></div>' + (k === 2 ? '<div class="ko">' + (M.g ? H(true) : '') + H(false) + '</div>' : k === 3 ? '<div class="row"><button class="gold" data-a="help" data-i="' + id + '" data-k="0">收入門下</button></div>' : '');
+    }).join('');
+    modal('<h3>見過的人</h3>' + (h || '<p class="dim">還沒有。把你這旬的差事排成「下山走走」，選一個地方，就可能遇見願意跟你走的人。</p>') + '<p class="dim">幫忙了結牽掛要用 1 點心力，現在有 ' + s.hp + ' 點。了結之後，人就會入門。</p>'); $('modal').className = 'kxm';
+  }
+  function doHelp(id, pay) {
+    if (!ready()) return; var b = cp(V.s), pre = notes(), n = D.p(id).n, r = E.help(V.s, id, pay); if (r.err) return toast(r.err); closeM(); var p = present(V.s, n, r.say).at.filter(function (i) { return i === id; });
+    if (!p.length) r.say = L.person(V.s, id) + '在場。' + r.say; go(b, pre + r.say + '日期不變。', r.join && !pay && /依約/.test(r.say) ? '「來了就好。」我帶' + n + '進山門。' : pay ? '我把銀兩交給' + n + '：「先把你的事了了。」' : '我對' + n + '說：「這件事，我陪你去辦。」', [r.log], p, r.hi ? [r.hi] : []); setTab('mid'); if (r.join) mPt(id, '入門');
+  }
   function mLog() { var g = {}, o = []; V.log.forEach(function (x) { if (!g[x.t]) { g[x.t] = []; o.push(x.t); } g[x.t].push(x.s); }); var op = V ? E.open(V.s) : []; o.sort(function (a, b) { return a - b; }); modal('<h3>江湖紀事</h3><div class="row"><button data-a="year">看年表</button></div>' + (op.length ? '<h4>還沒了結</h4><ul>' + op.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') + (o.length ? o.reverse().map(function (t) { return '<h4>' + E.date(t) + '</h4><ul>' + g[t].map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>'; }).join('') : '<p class="dim">還沒有紀錄。</p>')); }
   function mMenu() { if (CL.compare()) return; modal('<div id="clBox">' + CL.html() + '</div><h3>這台的存檔</h3><p>進度存在這個瀏覽器，每則對話也帶著完整狀態，換裝置打開同一個對話就會接回來。沒開雲端存檔時，紀事只存在這台。</p>' + (canStore ? '' : '<p class="r">這個瀏覽器不讓面板存檔，重新整理後會從對話接回。</p>') + '<div class="row"><button data-a="exp">匯出存檔碼</button><button data-a="imp">匯入存檔碼</button></div><textarea id="code" rows="4" placeholder="存檔碼"></textarea><div class="row"><button data-a="log">江湖紀事</button><button data-a="reread">從對話重讀</button><button data-a="refound">重新立派</button></div><p class="dim">數字和對話對不上時按「從對話重讀」。面板 v' + VER + '</p>'); }
 
@@ -349,7 +371,7 @@
     var f = e.target.closest('[data-f]'); if (f) { var k = f.getAttribute('data-f'), v = f.getAttribute('data-v'); if (k === 'dis') { var i = F.dis.indexOf(+v); if (i >= 0) F.dis.splice(i, 1); else { if (F.dis.length > 1) F.dis.shift(); F.dis.push(+v); } } else F[k] = k === 'sex' ? v : +v; paintF(); return; }
     var b = e.target.closest('[data-a]'); if (!b) { if (e.target === $('modal')) closeM(); return; } var a = b.getAttribute('data-a'), n = +b.getAttribute('data-i'); if (a.indexOf('cl-') === 0) return CL.act(a, b);
     if (a === 'min') post({ t: 'min' }); else if (a === 'x') closeM(); else if (a === 'found') found(); else if (a === 'menu') mMenu(); else if (a === 'log') mLog(); else if (a === 'bd') mBuild(n); else if (a === 'map') mMap(); else if (a === 'pt') mPt(n); else if (a === 'kx') { var z = S(); if (z.cl) mKnock(); else if (z.us >= 0) mUs(); else mKx(); } else if (a === 'close') mClose(); else if (a === 'doclose') doClose(); else if (a === 'kn') knockAns(!!n); else if (a === 'us') doUs(b.getAttribute('data-k')); else if (a === 'year') mYear();
-    else if (a === 'elder') free(E.elder(V.s, n), '門主升' + D.p(n).n + '為長老。', D.p(n).n + '升為長老'); else if (a === 'exp0') modal('<h3>逐出' + esc(D.p(n).n) + '？</h3><p>' + X2(n) + '會離開門派，不再回來。如果' + X2(n) + '其實沒有做錯什麼，其他弟子心情都會 −1。</p><div class="row"><button data-a="exp1" data-i="' + n + '">逐出門派</button><button class="gold" data-a="x">再想想</button></div>'); else if (a === 'exp1') doExpel(n); else if (a === 'kxo') doKx(n); else if (a === 'visit') { closeM(); setTab('right'); $('right').scrollTop = 0; } else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
+    else if (a === 'elder') free(E.elder(V.s, n), '門主升' + D.p(n).n + '為長老。', D.p(n).n + '升為長老'); else if (a === 'wi') mWith(n); else if (a === 'wd') doWith(n, +b.getAttribute('data-k')); else if (a === 'met') mMet(); else if (a === 'help') doHelp(n, b.getAttribute('data-k') === '1'); else if (a === 'hid') { V.s.hid = V.s.hid ? 0 : 1; free('', '', V.s.hid ? '把珠子收進石室' : '取回珠子貼身帶著'); } else if (a === 'exp0') modal('<h3>逐出' + esc(D.p(n).n) + '？</h3><p>' + X2(n) + '會離開門派，不再回來。如果' + X2(n) + '其實沒有做錯什麼，其他弟子心情都會 −1。</p><div class="row"><button data-a="exp1" data-i="' + n + '">逐出門派</button><button class="gold" data-a="x">再想想</button></div>'); else if (a === 'exp1') doExpel(n); else if (a === 'kxo') doKx(n); else if (a === 'visit') { closeM(); setTab('right'); $('right').scrollTop = 0; } else if (a === 'food') mFood(); else if (a === 'act') mAct(); else if (a === 'doact') doAct(); else if (a === 'pass') mPass(); else if (a === 'dopass') pass();
     else if (a === 'send') talk($('input').value); else if (a === 'opt') talk(b.getAttribute('data-s'));
     else if (a === 'dob') { var er = E.build(V.s, n); free(er, er ? '' : '門主決定動工蓋' + D.B[n].n + '，銀兩已付。', er ? '' : '動工蓋' + D.B[n].n); if (!er) { closeM(); toast('已動工，記得派人「建設」'); } }
     else if (a === 'stopb') { var bn = D.B[V.s.pj].n; free(E.cancelBuild(V.s), bn + '停工了。', bn + '停工'); closeM(); }
@@ -365,11 +387,12 @@
   function mPass() {
     if (!ready()) return; if (S().us >= 0) return mUs(); var s = S(), idle = ['me'].concat(s.dis.map(function (x) { return x.id; })), w = [];
     if (s.f + (E.month(s.t + 1) % 10 === 0 || E.month(s.t + 1) === 11 ? 0 : Math.round(s.w * 1.5)) < E.heads(s)) w.push('糧食不夠吃完這旬'); if (s.g < E.upkeep(s)) w.push('銀兩不夠付開銷'); if (s.pj >= 0 && s.w < 3 && !idle.some(function (i) { return E.who(s, i).job === 'b'; })) w.push('有建築在蓋，但沒有人出工'); if (s.cand) w.push('山門外還有人等你答覆，過了這旬就走'); if (E.K(s).on) w.push('口信「' + D.KX[s.k.on.i].n + '」還沒答覆');
-    modal('<h3>過這一旬</h3><ul class="plan">' + idle.map(function (i) { var x = E.who(s, i); return '<li><b>' + esc(E.nameOf(s, i)) + '</b>' + (x.back ? '還在路上' : D.JOB[x.job].n) + '</li>'; }).join('') + '</ul><p>固定開銷 ' + E.upkeep(s) + ' 兩、' + E.heads(s) + ' 糧。</p>' + w.map(function (t) { return '<p class="r">' + t + '</p>'; }).join('') + '<div class="row"><button class="gold" data-a="dopass">過十天</button><button data-a="x">再安排一下</button></div>');
+    modal('<h3>過這一旬</h3><ul class="plan">' + idle.map(function (i) { var x = E.who(s, i); return '<li><b>' + esc(E.nameOf(s, i)) + '</b>' + (x.back ? '還在路上' : D.JOB[x.job].n + (x.job === 'a' ? '（' + D.GO[s.go] + '）' : '')) + '</li>'; }).join('') + '</ul><p>固定開銷 ' + E.upkeep(s) + ' 兩、' + E.heads(s) + ' 糧。</p>' + w.map(function (t) { return '<p class="r">' + t + '</p>'; }).join('') + (s.hp ? '<p class="dim">還有 ' + s.hp + ' 點心力沒用，不會留到下旬。</p>' : '') + '<div class="row"><button class="gold" data-a="dopass">過十天</button><button data-a="x">再安排一下</button></div>');
   }
   document.addEventListener('change', function (e) {
     var t = e.target, j = t.getAttribute('data-job'); if (j) { free(E.setJob(V.s, j === 'me' ? 'me' : +j, t.value)); return; }
     if (/^z(Mo|Dep|Pol)$/.test(t.id)) { CZ[{ zMo: 'mo', zDep: 'dep', zPol: 'pol' }[t.id]] = +t.value; CZ.w = $('zW').value; mClose(); return; }
+    if (t.id === 'goSel') { V.s.go = +t.value; free(''); return; }
     var foe = $('aFoe') && $('aFoe').value, tx = $('aText') && $('aText').value; if (t.id === 'aWho') A.who = t.value; else if (t.id === 'aKind') { A.kind = t.value; A.arg = A.kind === 'fight' ? 4 : 1; } else if (t.id === 'aArg') A.arg = +t.value; else return; mAct(); $('aFoe').value = foe; $('aText').value = tx;
   });
   $('input').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 860) { e.preventDefault(); talk(this.value); } });
